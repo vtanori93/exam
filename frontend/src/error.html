@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="es-MX">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="icon" type="image/png" href="/app-icon.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Panel de clientes</title>
+    <style>
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+        background: linear-gradient(150deg, #081739, #1847b5);
+        color: #0e1a33;
+        font:
+          1rem/1.5 Candara,
+          'Segoe UI',
+          system-ui,
+          sans-serif;
+      }
+      dialog {
+        box-sizing: border-box;
+        position: static;
+        margin: 0;
+        width: min(32rem, calc(100% - 2rem));
+        padding: clamp(1rem, 4vw, 1.75rem);
+        border: 0;
+        border-block-start: 4px solid #b52837;
+        border-radius: 1.25rem;
+        background: white;
+        color: inherit;
+        box-shadow: 0 12px 32px #08173966;
+      }
+      h1 {
+        font-size: 1.35rem;
+        margin: 0.75rem 0 0;
+      }
+      span {
+        display: grid;
+        place-items: center;
+        width: 3rem;
+        height: 3rem;
+        border-radius: 50%;
+        background: #fdecee;
+        color: #b52837;
+        font-weight: 700;
+      }
+      a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 3rem;
+        padding-inline: 1rem;
+        border-radius: 0.625rem;
+        background: #1d4ed8;
+        color: white;
+        font-weight: 700;
+      }
+      a:focus-visible {
+        outline: 2px solid #2563eb;
+        outline-offset: 3px;
+      }
+    </style>
+  </head>
+  <body>
+    <dialog
+      open
+      role="alertdialog"
+      aria-labelledby="notice-title"
+      aria-describedby="notice-description"
+    >
+      <span aria-hidden="true">!</span>
+      <h1 id="notice-title">No pudimos continuar</h1>
+      <p id="notice-description">
+        Abre el portal desde el inicio para continuar.
+      </p>
+      <a href="/">Volver al portal</a>
+    </dialog>
+  </body>
+</html>

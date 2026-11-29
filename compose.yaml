@@ -1,0 +1,203 @@
+name: customer-dashboard
+x-logging: &rotated-logs
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+x-backend-database: &backend-database
+  BACKEND_DB_HOST: ${BACKEND_DB_HOST:-db}
+  BACKEND_DB_PORT: ${BACKEND_DB_PORT:-5432}
+  BACKEND_DB_NAME: ${BACKEND_DB_NAME:-customers}
+  BACKEND_DB_USER: ${BACKEND_DB_USER:-customers}
+  BACKEND_DB_PASSWORD: ${BACKEND_DB_PASSWORD-}
+  BACKEND_DB_OPTIONS: ${BACKEND_DB_OPTIONS-}
+  BACKEND_DB_TIMEOUT_SECONDS: ${BACKEND_DB_TIMEOUT_SECONDS:-4}
+  BACKEND_DB_POOL_SIZE: ${BACKEND_DB_POOL_SIZE:-5}
+  BACKEND_DB_POOL_OVERFLOW: ${BACKEND_DB_POOL_OVERFLOW:-10}
+services:
+  db:
+    logging: *rotated-logs
+    image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+    environment:
+      POSTGRES_DB: ${BACKEND_DB_NAME:-customers}
+      POSTGRES_USER: ${BACKEND_DB_USER:-customers}
+      POSTGRES_PASSWORD: ${BACKEND_DB_PASSWORD-}
+    volumes:
+      - data:/var/lib/postgresql/data
+    command: [postgres, -c, "max_connections=${BACKEND_DB_MAX_CONNECTIONS:-100}"]
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  redis:
+    logging: *rotated-logs
+    image: redis:8.12.0-alpine@sha256:5af80107c1eeecb484a2269b80a26d12bfa6521787da4663bd9f19f60a163483
+    command: [redis-server, --save, "", --appendonly, "no", --maxmemory, 64mb, --maxmemory-policy, noeviction]
+    networks: [auth]
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+  migrate:
+    profiles: [maintenance]
+    build: &backend-build
+      context: ./backend
+      additional_contexts:
+        frontend_source: ./frontend
+    environment: *backend-database
+    command: [alembic, upgrade, head]
+    depends_on:
+      db:
+        condition: service_healthy
+  backend:
+    logging: *rotated-logs
+    build: *backend-build
+    cpus: ${INFRA_BACKEND_CPUS:-0}
+    mem_limit: ${INFRA_BACKEND_MEMORY:-0}
+    environment:
+      <<: *backend-database
+      BACKEND_WORKERS: ${BACKEND_WORKERS:-1}
+      BACKEND_HTTP_CONCURRENCY: ${BACKEND_HTTP_CONCURRENCY:-32}
+      BACKEND_LOGIN_CONCURRENCY: ${BACKEND_LOGIN_CONCURRENCY:-2}
+      BACKEND_DB_MAX_CONNECTIONS: ${BACKEND_DB_MAX_CONNECTIONS:-100}
+      BACKEND_JWT_SECRET: ${BACKEND_JWT_SECRET-}
+      BACKEND_REDIS_URL: ${BACKEND_REDIS_URL:-redis://redis:6379/0}
+      INFRA_OTEL_ENDPOINT: ${INFRA_OTEL_ENDPOINT-http://collector:4318}
+      INFRA_ENVIRONMENT: ${INFRA_ENVIRONMENT:-local}
+    networks: [default, auth, telemetry]
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2).close()"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  frontend:
+    logging: *rotated-logs
+    build:
+      context: ./frontend
+      target: runtime
+    environment:
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:3000}
+      FRONTEND_API_URL: ${FRONTEND_API_URL:-http://backend:8000}
+      FRONTEND_API_TIMEOUT_MS: ${FRONTEND_API_TIMEOUT_MS:-5000}
+      FRONTEND_HOST: ${FRONTEND_HOST:-0.0.0.0}
+      FRONTEND_INTERNAL_PORT: ${FRONTEND_INTERNAL_PORT:-3000}
+      FRONTEND_COOKIE_SECURE: ${FRONTEND_COOKIE_SECURE:-auto}
+      INFRA_OTEL_ENDPOINT: ${INFRA_OTEL_ENDPOINT-http://collector:4318}
+      INFRA_ENVIRONMENT: ${INFRA_ENVIRONMENT:-local}
+    networks: [default, telemetry]
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-3000}:${FRONTEND_INTERNAL_PORT:-3000}"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, node, tools/runtime-status.ts, health]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  backend-quality:
+    profiles: [quality]
+    build:
+      context: ./backend
+      target: quality
+      additional_contexts:
+        frontend_source: ./frontend
+    environment:
+      <<: *backend-database
+      BACKEND_JWT_SECRET: ${BACKEND_JWT_SECRET-}
+      BACKEND_REDIS_URL: ${BACKEND_TEST_REDIS_URL:-redis://redis:6379/1}
+    networks: [default, auth]
+  frontend-quality:
+    profiles: [quality]
+    build:
+      context: ./frontend
+      target: quality
+    networks: [default, telemetry]
+    environment:
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:3000}
+      FRONTEND_API_URL: ${FRONTEND_API_URL:-http://backend:8000}
+      FRONTEND_INTERNAL_PORT: ${FRONTEND_INTERNAL_PORT:-3000}
+      GF_SECURITY_ADMIN_PASSWORD: ${INFRA_GRAFANA_PASSWORD-}
+  browser:
+    profiles: [quality]
+    build:
+      context: ./frontend
+      target: browser
+    network_mode: service:frontend
+    environment:
+      E2E_BASE_URL: http://localhost:${FRONTEND_INTERNAL_PORT:-3000}
+      E2E_BACKEND_URL: http://backend:8000
+      E2E_USERNAME: ${E2E_USERNAME:-}
+    depends_on:
+      frontend:
+        condition: service_healthy
+  collector:
+    profiles: [observability]
+    image: otel/opentelemetry-collector-contrib:0.166.0@sha256:3e18fe04181de50bdd72e23ad4a4d6214b54351e63d496f1c58127cc4541ad7f
+    command: [--config=/etc/portal.yaml]
+    volumes: [./infrastructure/observability/collector.yaml:/etc/portal.yaml:ro]
+    networks: [telemetry]
+    mem_limit: 256m
+  prometheus:
+    profiles: [observability]
+    image: prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
+    command: [--config.file=/etc/prometheus/prometheus.yml, --storage.tsdb.path=/prometheus, --storage.tsdb.retention.time=72h, --storage.tsdb.retention.size=512MB]
+    volumes:
+      - ./infrastructure/observability/prometheus.yaml:/etc/prometheus/prometheus.yml:ro
+      - ./infrastructure/observability/alerts.yaml:/etc/prometheus/alerts.yaml:ro
+      - metrics:/prometheus
+    networks: [telemetry]
+  loki:
+    profiles: [observability]
+    image: grafana/loki:3.7.11@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
+    command: [-config.file=/etc/portal.yaml]
+    volumes:
+      - ./infrastructure/observability/loki.yaml:/etc/portal.yaml:ro
+      - logs:/loki
+    networks: [telemetry]
+  tempo:
+    profiles: [observability]
+    image: grafana/tempo:3.1.1@sha256:64e2fbd56d9c2b3412a4b430a58ea59e91a670b1e75f920a0c702213ad145044
+    command: [-config.file=/etc/portal.yaml]
+    volumes:
+      - ./infrastructure/observability/tempo.yaml:/etc/portal.yaml:ro
+      - traces:/var/tempo
+    networks: [telemetry]
+  grafana:
+    profiles: [observability]
+    image: grafana/grafana:13.3.2@sha256:81556409ba48b2b922e0adb69a2511337d8ba7578f11962eefa6149a2d815101
+    environment:
+      GF_SECURITY_ADMIN_USER: operator
+      GF_SECURITY_ADMIN_PASSWORD: ${INFRA_GRAFANA_PASSWORD-}
+      GF_USERS_ALLOW_SIGN_UP: 'false'
+      GF_AUTH_ANONYMOUS_ENABLED: 'false'
+      GF_USERS_DEFAULT_LANGUAGE: es-ES
+      GF_ANALYTICS_REPORTING_ENABLED: 'false'
+    ports:
+      - "127.0.0.1:${INFRA_GRAFANA_PORT:-3001}:3000"
+    volumes:
+      - ./infrastructure/observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infrastructure/observability/grafana/dashboards:/etc/grafana/portal-dashboards:ro
+      - grafana:/var/lib/grafana
+    networks: [default, telemetry]
+volumes:
+  metrics:
+  logs:
+  traces:
+  grafana:
+  data:
+
+networks:
+  auth:
+    internal: true
+  telemetry:
+    internal: true

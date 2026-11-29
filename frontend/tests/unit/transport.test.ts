@@ -1,0 +1,49 @@
+import { expect, it, vi } from 'vitest';
+import { request } from '../../src/lib/shared/transport';
+
+it('reintenta una lectura transitoria una sola vez', async () => {
+  const fetcher = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockResolvedValueOnce(Response.json({ ok: true }));
+  const response = await request(fetcher, '/api/customers');
+  expect(response.ok).toBe(true);
+  expect(fetcher).toHaveBeenCalledTimes(2);
+});
+
+it('preserva Retry-After y evita reenviar mutaciones', async () => {
+  const response = new Response(null, {
+    status: 503,
+    headers: { 'Retry-After': '8' },
+  });
+  const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(response);
+  await expect(request(fetcher, '/api/customers')).resolves.toBe(response);
+  fetcher.mockRejectedValueOnce(new TypeError('detalle privado'));
+  await expect(
+    request(fetcher, '/api/customers', { method: 'POST' }),
+  ).rejects.toMatchObject({
+    status: 503,
+    problem: { code: 'unavailable', errors: [] },
+  });
+  expect(fetcher).toHaveBeenCalledTimes(2);
+});
+
+it('distingue los plazos vencidos de la cancelación del usuario', async () => {
+  const fetcher = vi
+    .fn<typeof fetch>()
+    .mockRejectedValue(new DOMException('test', 'TimeoutError'));
+  await expect(request(fetcher, '/api/customers')).rejects.toMatchObject({
+    status: 504,
+  });
+  expect(fetcher).toHaveBeenCalledTimes(2);
+
+  const controller = new AbortController();
+  fetcher.mockImplementationOnce(() => {
+    controller.abort();
+    return Promise.reject(new DOMException('test', 'AbortError'));
+  });
+  await expect(
+    request(fetcher, '/api/customers', { signal: controller.signal }),
+  ).rejects.toBe(controller.signal.reason);
+  expect(fetcher).toHaveBeenCalledTimes(3);
+});

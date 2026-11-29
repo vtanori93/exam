@@ -1,0 +1,68 @@
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+        max_request_body_size: 1048576
+  http_check:
+    collection_interval: 5s
+    targets:
+      - endpoint: http://backend:8000/health
+        timeout: 2s
+      - endpoint: http://frontend:3000/api/health
+        timeout: 2s
+    metrics:
+      httpcheck.error: {enabled: false}
+      httpcheck.duration: {enabled: false}
+processors:
+  transform/probes:
+    metric_statements:
+      - context: datapoint
+        statements:
+          - set(datapoint.attributes["probe_target"], "backend") where IsMatch(datapoint.attributes["http.url"], "^http://backend:")
+          - set(datapoint.attributes["probe_target"], "frontend") where IsMatch(datapoint.attributes["http.url"], "^http://frontend:")
+          - delete_key(datapoint.attributes, "http.url")
+          - delete_key(datapoint.attributes, "http.status_code")
+          - delete_key(datapoint.attributes, "http.method")
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 160
+    spike_limit_mib: 32
+  batch:
+    timeout: 1s
+    send_batch_size: 128
+    send_batch_max_size: 256
+exporters:
+  prometheus:
+    endpoint: 0.0.0.0:9464
+    metric_expiration: 25s
+    resource_constant_labels:
+      included: [service.name, deployment.environment.name]
+  otlp_http/tempo:
+    endpoint: http://tempo:4318
+    timeout: 2s
+    sending_queue: {queue_size: 64}
+    retry_on_failure: {max_elapsed_time: 12s, max_interval: 4s}
+  otlp_http/loki:
+    endpoint: http://loki:3100/otlp
+    timeout: 2s
+    sending_queue: {queue_size: 64}
+    retry_on_failure: {max_elapsed_time: 12s, max_interval: 4s}
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [otlp_http/tempo]
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [prometheus]
+    metrics/probes:
+      receivers: [http_check]
+      processors: [memory_limiter, transform/probes, batch]
+      exporters: [prometheus]
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [otlp_http/loki]

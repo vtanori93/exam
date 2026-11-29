@@ -1,0 +1,14 @@
+{
+  "entry": [
+    "src/routes/**/+*.{ts,svelte}",
+    "src/env.ts",
+    "tools/*.ts",
+    "server.ts"
+  ],
+  "project": [
+    "src/**/*.{ts,svelte}",
+    "tools/*.{ts,js}",
+    "tests/**/*.ts",
+    "*.ts"
+  ]
+}

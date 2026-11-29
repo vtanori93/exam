@@ -1,0 +1,39 @@
+groups:
+  - name: portal
+    rules:
+      - alert: TelemetryUnavailable
+        expr: up == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations: {summary: "Destino de telemetría no disponible"}
+      - alert: PortalHealthUnavailable
+        expr: |
+          (httpcheck_status{http_status_class="2xx"} == 0)
+          or absent(httpcheck_status{http_status_class="2xx",probe_target="backend"})
+          or absent(httpcheck_status{http_status_class="2xx",probe_target="frontend"})
+        for: 1m
+        labels: {severity: critical}
+        annotations: {summary: "Servicio del portal sin verificación saludable"}
+      - alert: PortalErrorsSustained
+        expr: sum(rate(portal_http_requests_total{status_class="5xx",service_name="customer-backend"}[2m])) > 0.25
+        for: 2m
+        labels: {severity: warning}
+        annotations: {summary: "Errores sostenidos de FastAPI"}
+      - alert: PortalLatencyElevated
+        expr: histogram_quantile(0.95, sum by (le) (rate(portal_http_duration_milliseconds_bucket{service_name="customer-backend"}[5m]))) > 750
+        for: 3m
+        labels: {severity: warning}
+        annotations: {summary: "Latencia p95 de FastAPI superior a 750 ms"}
+      - alert: BrowserFieldLcpElevated
+        expr: |
+          histogram_quantile(0.75, sum by (le, viewport, input) (
+            rate(portal_browser_value_bucket{kind="LCP",sample="user"}[30m])
+          )) > 2500
+          and sum by (viewport, input) (
+            increase(portal_browser_value_count{kind="LCP",sample="user"}[30m])
+          ) >= 20
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "LCP de campo superior a 2500 ms"
+          investigation: "Revisa el segmento y el volumen de visitas en Grafana. Compara latencias del BFF y recursos del navegador."

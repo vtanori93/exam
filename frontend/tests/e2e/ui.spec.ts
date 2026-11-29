@@ -1,0 +1,563 @@
+import { isRecord } from '../../src/lib/shared/problem';
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+
+const matrix = [
+  [320, 568],
+  [360, 800],
+  [390, 844],
+  [430, 932],
+  [768, 1024],
+  [820, 1180],
+  [1024, 768],
+  [1280, 800],
+  [1440, 900],
+  [1920, 1080],
+] as const;
+
+async function signIn(page: Page) {
+  await page.goto('/login');
+  await expect(
+    page.getByRole('button', { name: 'Mostrar contraseña' }),
+  ).toBeVisible();
+  await page.getByLabel('Usuario').fill(process.env.E2E_USERNAME ?? '');
+  await page
+    .getByLabel('Contraseña', { exact: true })
+    .fill(
+      readFileSync(
+        process.env.E2E_PASSWORD_FILE ?? '/tmp/customer-e2e-password',
+        'utf8',
+      ).trimEnd(),
+    );
+  await page.getByRole('button', { name: 'Ingresar' }).click();
+  await page.getByRole('heading', { name: 'Clientes', exact: true }).waitFor();
+}
+
+async function noOverflow(page: Page) {
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+}
+
+test('responsive matrix keeps portal routes and selection inside the viewport', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(90000);
+  await page.route('**/api/telemetry', (route) => route.abort());
+  await signIn(page);
+  const headers = { Origin: new URL(page.url()).origin };
+  const created = await page.request.post('/api/customers', {
+    headers,
+    data: {
+      name:
+        'Cliente de distribución con nombre excepcionalmente largo ' +
+        'ABC'.repeat(15),
+      email: 'visual-' + randomUUID().replaceAll('-', '') + '@example.com',
+    },
+  });
+  expect(created.status()).toBe(201);
+  const reply: unknown = await created.json();
+  const body =
+    isRecord(reply) && reply.success === true ? reply.data : undefined;
+  if (!isRecord(body) || typeof body.id !== 'string')
+    throw new Error('La API devolvió un identificador inválido.');
+  const { id } = body;
+  const guest = await browser.newContext(baseURL ? { baseURL } : {});
+  await guest.route('**/api/telemetry', (route) => route.abort());
+  const guestPage = await guest.newPage();
+  for (const [width, height] of matrix) {
+    await guestPage.setViewportSize({ width, height });
+    await guestPage.goto('/login');
+    await expect(guestPage.getByRole('banner')).toContainText('Nexo Clientes');
+    await expect(guestPage.getByRole('contentinfo')).toContainText(
+      'Todos los derechos reservados.',
+    );
+    await expect(
+      guestPage.getByRole('button', { name: 'Ingresar' }),
+    ).toBeVisible();
+    await noOverflow(guestPage);
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+    await expect(
+      page.getByRole('heading', { name: 'Clientes', exact: true }),
+    ).toBeVisible();
+    if (width === 320) {
+      const menu = page.getByRole('button', { name: 'Abrir navegación' });
+      await menu.click();
+      const drawer = page.getByRole('dialog', { name: 'Navegación principal' });
+      await expect(
+        drawer.getByRole('link', { name: 'Directorio' }),
+      ).toHaveAttribute('aria-current', 'page');
+      await expect(
+        drawer.getByRole('link', { name: 'Catálogo de componentes' }),
+      ).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(drawer).toBeHidden();
+      await expect(menu).toBeFocused();
+      const detail = page.getByRole('link', {
+        name: /^Ver detalle de Cliente de distribución/,
+      });
+      await detail.scrollIntoViewIfNeeded();
+      await expect(detail).toBeInViewport();
+      await expect(detail).toHaveCSS('min-height', '48px');
+      const directory = page.getByRole('table', {
+        name: 'Listado de clientes',
+      });
+      await expect(directory).toHaveCSS('display', 'grid');
+      await expect(directory.getByRole('rowheader').first()).toContainText(
+        'Cliente de distribución',
+      );
+    }
+    const filter = page.getByRole('combobox', { name: 'Estado' });
+    await expect(filter).toHaveAttribute('aria-expanded', 'false');
+    await filter.click();
+    await expect(page.getByRole('listbox')).toBeVisible();
+    const popup = await page.getByRole('listbox').boundingBox();
+    expect(
+      popup &&
+        popup.x >= 0 &&
+        popup.x + popup.width <= width &&
+        popup.y >= 0 &&
+        popup.y + popup.height <= height,
+    ).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(filter).toBeFocused();
+    if (width === 320) {
+      await page.getByRole('link', { name: 'Nuevo cliente' }).click();
+      await expect(
+        page.getByRole('heading', { name: 'Nuevo cliente' }),
+      ).toBeInViewport();
+      await page.setViewportSize({ width: 568, height: 320 });
+      await page.getByLabel('Nombre', { exact: true }).fill('Borrador móvil');
+      await expect(page.getByLabel('Nombre', { exact: true })).toHaveValue(
+        'Borrador móvil',
+      );
+      await page.setViewportSize({ width, height });
+    }
+    await noOverflow(page);
+    await page.goto('/customers/' + id);
+    await expect(page.getByRole('radio', { name: 'Activo' })).toBeVisible();
+    if ([320, 768, 1440].includes(width)) {
+      await page.getByRole('radio', { name: 'Activo' }).check();
+      await page.getByRole('button', { name: 'Guardar estado' }).click();
+      await page.getByRole('button', { name: 'Confirmar cambio' }).click();
+      await expect(page.getByText('Estado actualizado.')).toBeVisible();
+    }
+    await noOverflow(page);
+    await page.goto('/docs');
+    await expect(
+      page.getByRole('heading', { name: 'Documentación de la API' }),
+    ).toBeVisible();
+    await noOverflow(page);
+  }
+  await guest.close();
+});
+
+test('accessibility checks labels, keyboard and contrast', async ({
+  page,
+  browserName,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('/login');
+  const audit = (scope?: string, target = page) => {
+    const builder = new AxeBuilder({ page: target })
+      .setLegacyMode(browserName === 'firefox')
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']);
+    if (scope) builder.include(scope);
+    return builder.analyze();
+  };
+  expect((await audit()).violations).toEqual([]);
+  await expect(
+    page.getByPlaceholder('Tu nombre de usuario', { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByPlaceholder('Tu contraseña', { exact: true }),
+  ).toBeVisible();
+  const password = page.getByLabel('Contraseña', { exact: true });
+  await expect(page.getByRole('button', { name: 'Ingresar' })).toHaveText(
+    'Ingresar',
+  );
+  const show = page.getByRole('button', { name: 'Mostrar contraseña' });
+  await expect(show.locator('.visibility[aria-hidden="true"]')).toBeVisible();
+  await show.click();
+  await expect(password).toHaveAttribute('type', 'text');
+  const hide = page.getByRole('button', { name: 'Ocultar contraseña' });
+  await expect(
+    hide.locator('.visibility_off[aria-hidden="true"]'),
+  ).toBeVisible();
+  await hide.click();
+  await expect(password).toHaveAttribute('type', 'password');
+  await signIn(page);
+  await page.goto('/components');
+  const select = page.getByRole('combobox', { name: 'Estado', exact: true });
+  await expect(select).toHaveAttribute('aria-expanded', 'false');
+  await select.focus();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(select).toContainText('Bloqueado');
+  await page.keyboard.press('Enter');
+  expect((await audit('[role=listbox]')).violations).toEqual([]);
+  await page.keyboard.press('Escape');
+  await expect(select).toBeFocused();
+  const enlarged = await page.context().newPage();
+  try {
+    await enlarged.setViewportSize({ width: 320, height: 568 });
+    await enlarged.goto('/components');
+    await enlarged.addStyleTag({ content: 'html { font-size: 200%; }' });
+    await noOverflow(enlarged);
+    expect((await audit(undefined, enlarged)).violations).toEqual([]);
+  } finally {
+    await enlarged.close();
+  }
+});
+
+test('cambia el idioma del portal sin recargar y recuerda la preferencia', async ({
+  page,
+}) => {
+  await page.goto('/login');
+  await page.getByRole('button', { name: 'Mostrar contraseña' }).waitFor();
+  await page.getByLabel('Usuario').fill('borrador');
+  let navigations = 0;
+  page.on('framenavigated', () => navigations++);
+  const language = page.getByRole('combobox', { name: 'Idioma' });
+  await language.click();
+  const spanish = page.getByRole('option', { name: 'Español (MX)' });
+  const english = page.getByRole('option', { name: 'English (MX)' });
+  const spanishFlag = await spanish.locator('img').getAttribute('src');
+  const englishFlag = await english.locator('img').getAttribute('src');
+  expect(spanishFlag).toBeTruthy();
+  expect(englishFlag).toBeTruthy();
+  expect(spanishFlag).not.toBe(englishFlag);
+  await expect(language.locator('img')).toHaveAttribute(
+    'src',
+    spanishFlag ?? '',
+  );
+  await english.click();
+  await expect(
+    page.getByRole('combobox', { name: 'Language' }).locator('img'),
+  ).toHaveAttribute('src', englishFlag ?? '');
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+  await expect(page.getByLabel('Username')).toHaveValue('borrador');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en-MX');
+  expect(navigations).toBe(0);
+
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+  await page.getByRole('combobox', { name: 'Language' }).click();
+  await page.getByRole('option', { name: 'Español (MX)' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Iniciar sesión' }),
+  ).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'es-MX');
+});
+
+test('browser telemetry sanitizes JavaScript errors before transmission', async ({
+  page,
+}) => {
+  await signIn(page);
+  await expect(page.getByRole('combobox', { name: 'Estado' })).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  );
+  let status = 0;
+  for (let index = 0; index <= 64; index++) {
+    const result = await page.request.post('/api/telemetry', {
+      headers: { Origin: new URL(page.url()).origin },
+      data: { kind: 'navigation_client', sample: 'laboratory' },
+    });
+    status = result.status();
+  }
+  expect(status).toBe(429);
+  const response = page.waitForResponse(
+    (event) =>
+      new URL(event.url()).pathname === '/api/telemetry' &&
+      event.request().postData()?.includes('"kind":"js_error"') === true,
+  );
+  await page.evaluate(() =>
+    window.dispatchEvent(
+      new ErrorEvent('error', { message: 'synthetic-secret-message' }),
+    ),
+  );
+  const captured = await response;
+  expect(captured.status()).toBe(204);
+  expect(captured.request().postDataJSON()).toMatchObject({
+    kind: 'js_error',
+    sample: 'laboratory',
+  });
+  expect(captured.request().postData()).not.toContain(
+    'synthetic-secret-message',
+  );
+});
+
+test('informa desbordamiento en una vista táctil sin afectar el portal', async ({
+  browser,
+  baseURL,
+}) => {
+  const context = await browser.newContext({
+    ...(baseURL ? { baseURL } : {}),
+    hasTouch: true,
+    viewport: { width: 390, height: 844 },
+  });
+  try {
+    const page = await context.newPage();
+    await page.route('**/api/telemetry', (route) =>
+      route.fulfill({ status: 204 }),
+    );
+    await page.goto('/login');
+    await page.getByRole('button', { name: 'Mostrar contraseña' }).tap();
+    await expect(
+      page.getByLabel('Contraseña', { exact: true }),
+    ).toHaveAttribute('type', 'text');
+    const detected = page.waitForResponse(
+      (response) =>
+        response.url().endsWith('/api/telemetry') &&
+        response
+          .request()
+          .postData()
+          ?.includes('"kind":"horizontal_overflow"') === true,
+    );
+    await page.addStyleTag({ content: 'body { min-width: 680px; }' });
+    await page.setViewportSize({ width: 400, height: 844 });
+    const response = await detected;
+    expect(response.status()).toBe(204);
+    expect(response.request().postDataJSON()).toMatchObject({
+      kind: 'horizontal_overflow',
+      sample: 'laboratory',
+      viewport: 'compact',
+      input: 'coarse',
+    });
+  } finally {
+    await context.close();
+  }
+});
+
+test('visual catalog remains stable and uses local Candara', async ({
+  page,
+  browserName,
+}) => {
+  if (browserName === 'chromium') {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    for (const [width, height] of [
+      [320, 568],
+      [1440, 900],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await page.goto('/login');
+      await expect(
+        page.getByRole('button', { name: 'Mostrar contraseña' }),
+      ).toBeVisible();
+      await expect(page).toHaveScreenshot(`login-${width}.png`, {
+        fullPage: true,
+        animations: 'disabled',
+        maxDiffPixelRatio: 0.004,
+      });
+    }
+  }
+  await signIn(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const assets: string[] = [];
+  page.on('response', (response) => {
+    if (response.url().includes('.ttf') && response.ok())
+      assets.push(response.url());
+  });
+  for (const [width, height] of [
+    [320, 568],
+    [768, 1024],
+    [1440, 900],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto('/components');
+    await page
+      .getByRole('heading', { name: 'Catálogo de componentes' })
+      .waitFor();
+    expect(
+      await page.evaluate(async () => {
+        const faces = await Promise.all(
+          [400, 700].map((weight) =>
+            document.fonts.load(weight + ' 16px Candara'),
+          ),
+        );
+        return (
+          getComputedStyle(document.documentElement).fontFamily.startsWith(
+            'Candara',
+          ) &&
+          faces.every((result) =>
+            result.some((face) => face.status === 'loaded'),
+          )
+        );
+      }),
+    ).toBe(true);
+    const icon = page.locator('.leading .material-icon.mail');
+    await expect(icon).toHaveAttribute('aria-hidden', 'true');
+    await expect(icon).toHaveCSS('font-family', '"Material Symbols Outlined"');
+    expect(
+      await page.evaluate(async () => {
+        const loaded = await document.fonts.load(
+          '400 18px "Material Symbols Outlined"',
+          '\ue159',
+        );
+        return loaded.some((font) => font.status === 'loaded');
+      }),
+    ).toBe(true);
+    if (browserName === 'chromium') {
+      await expect(
+        page.getByRole('progressbar', { name: 'Actividad del portal' }),
+      ).toBeHidden();
+      await expect(page).toHaveScreenshot('components-' + width + '.png', {
+        fullPage: true,
+        animations: 'disabled',
+        maxDiffPixelRatio: 0.004,
+      });
+    }
+  }
+  expect(
+    new Set(
+      assets.filter(
+        (font) => new URL(font).origin === new URL(page.url()).origin,
+      ),
+    ).size,
+  ).toBe(2);
+});
+
+test('los botones dan retroalimentación al mantenerlos pulsados', async ({
+  page,
+}) => {
+  await page.goto('/login');
+  await expect(
+    page.getByRole('button', { name: 'Mostrar contraseña' }),
+  ).toBeVisible();
+  for (const name of ['Ingresar', 'Mostrar contraseña']) {
+    const control = page.getByRole('button', { name, exact: true });
+    await control.hover();
+    await page.mouse.down();
+    try {
+      await expect(control).toHaveCSS('transform', /^matrix\(0\.98,/);
+      await expect(control).toHaveCSS('box-shadow', /inset/);
+    } finally {
+      await page.mouse.move(0, 0);
+      await page.mouse.up();
+    }
+    await expect(control).toHaveCSS('transform', 'none');
+  }
+  const primary = page.getByRole('button', { name: 'Ingresar' });
+  await primary.dispatchEvent('pointerdown', {
+    pointerType: 'touch',
+    pointerId: 10,
+    button: 0,
+  });
+  await expect(primary).toHaveCSS('transform', /^matrix\(0\.98,/);
+  await primary.dispatchEvent('pointercancel', { pointerId: 10 });
+  await expect(primary).toHaveCSS('transform', 'none');
+});
+
+test('mantiene un indicador mientras haya solicitudes pendientes', async ({
+  page,
+}) => {
+  await page.goto('/login');
+  await expect(
+    page.getByRole('button', { name: 'Mostrar contraseña' }),
+  ).toBeVisible();
+  const indicator = page.getByRole('progressbar', {
+    name: 'Actividad del portal',
+  });
+  await expect(indicator).toBeHidden();
+  const username = page.getByLabel('Usuario');
+  await username.focus();
+  const first = Promise.withResolvers<void>();
+  const second = Promise.withResolvers<void>();
+  await page.route('**/api/activity-test/first', async (route) => {
+    await first.promise;
+    await route.fulfill({ json: { ok: true } });
+  });
+  await page.route('**/api/activity-test/second', async (route) => {
+    await second.promise;
+    await route.abort();
+  });
+
+  const reply = page.waitForResponse('**/api/activity-test/first');
+  const requests = page.evaluate(async () =>
+    Promise.allSettled([
+      fetch('/api/activity-test/first'),
+      fetch('/api/activity-test/second'),
+    ]).then((results) => results.map(({ status }) => status)),
+  );
+  try {
+    await expect(indicator).toBeVisible();
+    await expect(indicator).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    await expect(indicator.getByText('Procesando…')).toBeVisible();
+    await expect(page.locator('.page-content')).toHaveAttribute('inert', '');
+    const icon = indicator.locator('img');
+    await expect(icon).toHaveCSS('animation-name', /activity-color/);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(icon).toHaveCSS('animation-name', 'none');
+    for (const width of [320, 1440]) {
+      await page.setViewportSize({ width, height: 640 });
+      const bounds = await indicator.boundingBox();
+      const content = await indicator
+        .locator('.activity-content')
+        .boundingBox();
+      expect(bounds).toEqual({ x: 0, y: 0, width, height: 640 });
+      expect((content?.x ?? 0) + (content?.width ?? 0) / 2).toBeCloseTo(
+        width / 2,
+        0,
+      );
+      expect((content?.y ?? 0) + (content?.height ?? 0) / 2).toBeCloseTo(
+        320,
+        0,
+      );
+    }
+    first.resolve();
+    await reply;
+    await expect(indicator).toBeVisible();
+    second.resolve();
+    await expect(requests).resolves.toEqual(['fulfilled', 'rejected']);
+    await expect(indicator).toBeHidden();
+    await expect(username).toBeFocused();
+  } finally {
+    first.resolve();
+    second.resolve();
+  }
+});
+
+test('mantiene el diálogo activo arriba de la actividad de la página', async ({
+  page,
+}) => {
+  await page.goto('/login');
+  await page.getByRole('button', { name: 'Mostrar contraseña' }).waitFor();
+  await page.getByRole('button', { name: 'Ingresar' }).click();
+  const dialog = page.getByRole('alertdialog');
+  const close = dialog.getByRole('button', { name: 'Cerrar' });
+  await expect(close).toBeFocused();
+
+  const finish = Promise.withResolvers<void>();
+  await page.route('**/api/activity-test/dialog', async (route) => {
+    await finish.promise;
+    await route.fulfill({ json: { ok: true } });
+  });
+  const started = page.waitForRequest('**/api/activity-test/dialog');
+  const request = page.evaluate(() =>
+    fetch('/api/activity-test/dialog').then(({ ok }) => ok),
+  );
+  try {
+    await started;
+    const indicator = page.getByRole('progressbar', {
+      name: 'Actividad del portal',
+    });
+    await expect(indicator).toBeHidden();
+    await expect(close).toBeFocused();
+    await close.click();
+    await expect(indicator).toBeVisible();
+    finish.resolve();
+    await expect(request).resolves.toBe(true);
+    await expect(indicator).toBeHidden();
+  } finally {
+    finish.resolve();
+  }
+});

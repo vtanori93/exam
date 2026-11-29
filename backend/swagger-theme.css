@@ -1,0 +1,7 @@
+@import './swagger-ui.css';
+@import './fonts.css';
+
+.swagger-ui,
+.swagger-ui :where(*) {
+  font-family: var(--font) !important;
+}

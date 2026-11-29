@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: Portal
+    folder: Operación
+    type: file
+    options:
+      path: /etc/grafana/portal-dashboards

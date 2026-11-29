@@ -1,0 +1,62 @@
+rule_files:
+  - alerts.yaml
+evaluation_interval: 15s
+tests:
+  - interval: 15s
+    input_series:
+      - series: 'httpcheck_status{http_status_class="2xx",probe_target="backend"}'
+        values: '0x24'
+      - series: 'httpcheck_status{http_status_class="2xx",probe_target="frontend"}'
+        values: '1x24'
+      - series: 'up{job="storage",instance="tempo:3200"}'
+        values: '0x8'
+      - series: 'portal_http_requests_total{service_name="customer-backend",status_class="5xx"}'
+        values: '0+15x24'
+      - series: 'portal_http_duration_milliseconds_bucket{service_name="customer-backend",le="500"}'
+        values: '0+1x24'
+      - series: 'portal_http_duration_milliseconds_bucket{service_name="customer-backend",le="1000"}'
+        values: '0+2x24'
+      - series: 'portal_http_duration_milliseconds_bucket{service_name="customer-backend",le="+Inf"}'
+        values: '0+2x24'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: TelemetryUnavailable
+        exp_alerts:
+          - exp_labels: {job: storage, instance: 'tempo:3200', severity: critical}
+            exp_annotations: {summary: "Destino de telemetría no disponible"}
+      - eval_time: 1m
+        alertname: PortalHealthUnavailable
+        exp_alerts:
+          - exp_labels: {http_status_class: 2xx, probe_target: backend, severity: critical}
+            exp_annotations: {summary: "Servicio del portal sin verificación saludable"}
+      - eval_time: 3m
+        alertname: PortalErrorsSustained
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations: {summary: "Errores sostenidos de FastAPI"}
+      - eval_time: 5m
+        alertname: PortalLatencyElevated
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations: {summary: "Latencia p95 de FastAPI superior a 750 ms"}
+  - interval: 1m
+    input_series:
+      - series: 'portal_browser_value_bucket{kind="LCP",sample="user",viewport="compact",input="coarse",le="2500"}'
+        values: '0x42'
+      - series: 'portal_browser_value_bucket{kind="LCP",sample="user",viewport="compact",input="coarse",le="5000"}'
+        values: '0+2x42'
+      - series: 'portal_browser_value_bucket{kind="LCP",sample="user",viewport="compact",input="coarse",le="+Inf"}'
+        values: '0+2x42'
+      - series: 'portal_browser_value_count{kind="LCP",sample="user",viewport="compact",input="coarse"}'
+        values: '0+2x42'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: BrowserFieldLcpElevated
+        exp_alerts: []
+      - eval_time: 40m
+        alertname: BrowserFieldLcpElevated
+        exp_alerts:
+          - exp_labels: {viewport: compact, input: coarse, severity: warning}
+            exp_annotations:
+              summary: "LCP de campo superior a 2500 ms"
+              investigation: "Revisa el segmento y el volumen de visitas en Grafana. Compara latencias del BFF y recursos del navegador."

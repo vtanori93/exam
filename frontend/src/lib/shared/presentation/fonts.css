@@ -1,0 +1,17 @@
+@font-face {
+  font-family: Candara;
+  src: url('./fonts/Candara.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: Candara;
+  src: url('./fonts/Candara-Bold.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+:root {
+  --font: Candara, 'Segoe UI', system-ui, Arial, sans-serif;
+}

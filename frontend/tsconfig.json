@@ -1,0 +1,20 @@
+{
+  "extends": "$app/tsconfig",
+  "compilerOptions": {
+    "strict": true,
+    "types": ["$app/types", "node"],
+    "allowJs": true,
+    "checkJs": true,
+    "moduleResolution": "bundler",
+    "skipLibCheck": false,
+    "noImplicitAny": true,
+    "strictNullChecks": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "useUnknownInCatchVariables": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true
+  },
+  "include": ["src", "tests", "*", "tools"],
+  "exclude": ["src/service-worker", "node_modules", ".svelte-kit"]
+}

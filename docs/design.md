@@ -1,0 +1,38 @@
+# Sistema visual del portal
+
+El portal toma como referencia la paleta azul corporativa de biometric-document-platform. Usa un fondo degradado, paneles blancos, navegación azul marino y un acento azul para acciones y foco. Los colores de estado se acompañan con texto. Los tokens de `frontend/src/lib/shared/presentation/tokens.css` controlan espacio, jerarquía, superficies, bordes, radios, sombras y movimiento. El cuerpo y los controles de captura usan una base de 16 px. Las fechas en tablas usan números tabulares.
+
+El portal usa el [PNG de la aplicación](../frontend/static/app-icon.png) en la pestaña del navegador, el inicio de sesión, la navegación, el indicador de actividad y la página de error. Las marcas decorativas se ocultan a las tecnologías de asistencia.
+
+Vite sirve los TTF de Candara Regular y Bold desde el mismo origen. El layout precarga Regular y la hoja de estilos declara ambos pesos con `font-display: swap`. Los controles nativos y las dos interfaces de Swagger también usan Candara.
+
+La ruta `/docs` usa el fondo del navegador sin el degradado del portal. El tema de Swagger proviene de su hoja de estilos original. El portal aísla sus reglas de la interfaz de Swagger y aplica únicamente la familia tipográfica.
+
+El catálogo protegido en `/components` muestra botones, error de campo, selector, radios, insignias, alertas y carga. Los botones usan atributos HTML tipados y concentran variantes y envío pendiente. El selector tiene una lista propia con marca de selección, desplazamiento de la opción activa y cierre con Escape. La contraseña puede mostrarse u ocultarse. El paginador reúne el rango de resultados, selector de tamaño y saltos a primera, anterior, siguiente y última página. Mantiene los extremos y muestra puntos suspensivos donde omite números. En paneles angostos muestra el resumen de página. Durante la consulta conserva el rango confirmado y deshabilita los controles hasta recibir la respuesta. Los radios conservan semántica nativa y se envían con el formulario de estado. La fecha de registro la genera el servidor.
+
+En pantallas angostas los controles de navegación se acomodan en varias líneas. En escritorio se agrupan en una barra lateral. El directorio presenta fichas en anchos de hasta 40 rem con correo, estado, registro y un enlace al detalle de 48 px de alto. Conserva la semántica de tabla y el botón «Nuevo cliente» lleva directo al formulario. En vistas más amplias, la tabla mantiene una región desplazable con teclado. Los controles principales usan un objetivo táctil de 48 px. El texto y los enlaces en tabla conservan densidad de lectura y cuentan con foco visible. [Patrones APG de W3C](https://www.w3.org/WAI/ARIA/apg/patterns/) · [Criterio de reflow](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html)
+
+## Verificación
+
+El portal ofrece español de México (`es-MX`) e inglés de México (`en-MX`). El selector cambia textos, formatos y mensajes en la misma página. La preferencia se guarda en una cookie para preparar la siguiente carga del documento. El selector del inicio de sesión distingue español e inglés con las banderas de México y Estados Unidos. Las imágenes se sirven con el portal. [Banderas de dominio público de Flagpedia](https://flagpedia.net/download)
+
+El indicador global cubre la página en blanco mientras se procesan solicitudes del portal, incluidas las acciones de formulario, los datos de navegación y Swagger del BFF. El ícono cambia de color sobre el mensaje centrado y permanece estático con movimiento reducido. El diálogo activo tiene prioridad y la telemetría de fondo queda fuera del indicador. Al terminar las solicitudes, se habilita la página y se recupera el foco cuando el control original sigue presente.
+
+Los botones habilitados del portal muestran una sombra interior y cambian de fondo al pulsarse. Con movimiento reducido, la respuesta visual conserva el color y la sombra.
+
+Los campos de texto y los selectores propios requieren un placeholder en su contrato. Cada campo conserva su etiqueta visible y los radios y casillas identifican sus opciones con texto.
+
+Los errores de navegación y de envío se presentan mediante el diálogo compartido, con un mensaje en español y una acción de recuperación cuando aplica. Si la solicitud HTML se rechaza antes de montar SvelteKit, el servidor entrega una tarjeta de recuperación accesible desde el inicio del portal.
+
+- `make test-responsive` ejecuta Playwright en 320×568, 360×800, 390×844, 430×932, 768×1024, 820×1180, 1024×768, 1280×800, 1440×900 y 1920×1080. Comprueba reflow, filtro, detalle, login y contenedor de Swagger.
+- `make quality-accessibility` usa axe-core y comprueba selección por teclado y retorno del foco.
+- `make test-visual` compara tres referencias PNG en Chromium Linux con movimiento reducido. `UPDATE_VISUAL=1 make test-visual` actualiza esas referencias cuando cambia intencionalmente el diseño.
+- `make quality-ui` reúne esos controles y comprueba el envío sanitizado de telemetría real del navegador.
+
+Las dimensiones se prueban por emulación. Una auditoría automatizada cubre las reglas que puede detectar. El objetivo del diseño es WCAG 2.2 AA. La revisión de contraste y teclado se documenta junto a los resultados observados.
+
+## Ejecución registrada
+
+La matriz de diez tamaños, el control de teclado y foco, axe-core y el envío sanitizado del navegador pasaron en Chromium, Firefox y WebKit de Playwright en macOS. Firefox ejecuta axe en modo de compatibilidad y la comprobación con texto al 125 % usa una página nueva para aislar su evaluación. La puerta de Docker usa Chromium sobre Linux y compara las referencias de 320, 768 y 1440 px. La evidencia corresponde a emulación y navegador de escritorio.
+
+El portal adapta la experiencia de biometric-document-platform a sus rutas en Svelte. El acceso usa vidrio azul, tarjeta centrada y pie legal. La zona protegida combina una superficie clara con navegación lateral fija en escritorio y un cajón modal en móvil. Los encabezados de página, colores, controles, diálogos y paginador comparten los tokens de presentación.

@@ -1,0 +1,66 @@
+@import './fonts.css';
+
+:root {
+  --ink: #0e1a33;
+  --ink-soft: #3b4a66;
+  --application-blue: #0d2559;
+  --glass-line: rgb(255 255 255 / 12%);
+  --sidebar-bg:
+    radial-gradient(120% 60% at 0% 0%, rgb(59 130 246 / 35%), transparent 60%),
+    linear-gradient(180deg, #1e3a8a, #172554);
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --muted: #52617d;
+  --canvas: #f8faff;
+  --surface: #fff;
+  --line: #e3e8f2;
+  --control-line: #74849f;
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --accent-soft: #eff6ff;
+  --accent-selected: #dbeafe;
+  --accent-gradient: linear-gradient(135deg, #2767e6, #2563eb 55%, #1d4ed8);
+  --app-bg:
+    radial-gradient(
+      1100px 640px at 92% -12%,
+      rgb(96 165 250 / 34%),
+      transparent 62%
+    ),
+    radial-gradient(
+      900px 600px at -8% 110%,
+      rgb(59 130 246 / 30%),
+      transparent 60%
+    ),
+    linear-gradient(150deg, #081739, #0f2c6c 42%, #1847b5 80%, #2563eb);
+  --nav: rgb(8 20 56 / 40%);
+  --nav-hover: rgb(219 234 254 / 16%);
+  --nav-text: #fff;
+  --on-app-muted: #dbeafe;
+  --focus: #2563eb;
+  --focus-on-app: #93c5fd;
+  --focus-ring: 0 0 0 4px rgb(37 99 235 / 22%);
+  --scrim: rgb(8 15 35 / 52%);
+  --error: #b52837;
+  --error-soft: #fdecee;
+  --success: #0b7250;
+  --success-soft: #e6f6ef;
+  --warning: #885200;
+  --warning-soft: #fff4e0;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --radius-control: 0.625rem;
+  --radius-panel: 1.25rem;
+  --shadow-panel: 0 1px 2px #0817392e, 0 22px 46px -26px #081739a3;
+  --shadow-menu: 0 12px 32px #17255433;
+  --layer-menu: 4;
+  --layer-activity: 10;
+  --portal-nav-width: 16.5rem;
+  --shadow-card: 0 4px 12px rgb(14 26 51 / 6%), 0 1px 3px rgb(14 26 51 / 5%);
+  --motion-fast: 160ms;
+  --control: 3rem;
+  --text-small: 0.875rem;
+  --text-label: 0.875rem;
+}
