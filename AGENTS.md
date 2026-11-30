@@ -19,6 +19,14 @@ Usa los assessments de Backend Python/FastAPI y Frontend Svelte/SvelteKit cuando
 - Mantén dominio y aplicación independientes de UI, persistencia y SDK de telemetría. Evita ciclos, importaciones indebidas entre capas y cruces directos de módulos. Las utilidades compartidas son independientes de los módulos de negocio.
 - Separa escrituras y lecturas mediante comandos y consultas, como en los módulos existentes. CQRS permite compartir PostgreSQL y el modelo persistente. Aplica SOLID con responsabilidades concretas, contratos pequeños e inversión de dependencias. Reutiliza adaptadores y componentes cuando compartan comportamiento comprobable y conserva abstracciones con una necesidad real.
 
+### Autoridad de las reglas de negocio
+
+Toda la lógica de negocio debe residir en `backend`. Este requisito es obligatorio. Define y aplica allí las reglas que determinan los resultados y los cambios de estado, incluida la autorización de negocio, la validación y normalización canónicas, los valores predeterminados, las transiciones e invariantes, la unicidad, los filtros y la paginación. Cada operación debe hacer cumplir esas reglas cuando se invoca directamente desde FastAPI.
+
+El frontend y el BFF capturan datos, coordinan la interacción y adaptan el transporte. Pueden validar la forma de un mensaje, mostrar ayuda o restricciones de captura y controlar la sesión del navegador y el origen de la solicitud. El resultado de negocio y los errores de validación autoritativos provienen del backend. Consume los estados, errores y metadatos del contrato, y evita implementar una segunda regla que pueda decidir un resultado distinto.
+
+Al agregar o mover una regla de negocio, verifica el caso de uso y el endpoint de FastAPI, incluido el acceso sin frontend. Comprueba que el BFF conserve la respuesta y que la UI represente sus estados y errores.
+
 ## Clientes, autenticación y seguridad
 
 - Mantén `id`, `name`, `email`, `status` y `created_at`. El servidor genera el UUID y el instante UTC, conserva la fecha al actualizar y crea clientes en `PENDING`. Los estados válidos son `ACTIVE`, `PENDING` y `BLOCKED`. Aplica `trim` y validación de nombre. Normaliza y valida el correo de forma consistente con `casefold` y el validador existente. Usa consultas parametrizadas, transacciones y Alembic para cambios de esquema. Traduce a 409 únicamente la violación de `uq_customers_email`; preserva el tratamiento de otras fallas.
