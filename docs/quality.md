@@ -22,13 +22,10 @@ La publicación depende de la validación local. Ejecuta `make --keep-going lint
 
 | Rama | Integración |
 | --- | --- |
-| `feature/*` | Los PR de funcionalidad normalmente apuntan a `develop`. |
-| `develop` | Recibe funcionalidades y sincroniza las entregas cuando existe. |
-| `release/*` | Prepara una entrega para `master`. |
-| `hotfix/*` | Prepara una corrección para `master`. |
-| `master` | Destino final de integración. |
+| Ramas de trabajo locales | Preparan funcionalidad, correcciones y entregas. |
+| `master` | Integra las entregas y es la rama de publicación del portal. |
 
-[Las reglas de publicación](../AGENTS.md#gitflow-commits-y-publicación-obligatorios) exigen aprobar la puerta local antes del push. Documenta los resultados en el PR o, cuando se autorice un avance rápido directo a `master`, en el commit. Cumple las reglas de protección que tenga configuradas el repositorio remoto.
+[Las reglas de publicación](../AGENTS.md#gitflow-commits-y-publicación-obligatorios) exigen aprobar la puerta local antes del push. Documenta los resultados en el commit publicado en `master` y en el PR cuando el remoto lo exija. Cumple las reglas de protección que tenga configuradas el repositorio remoto.
 
 ## Convenciones y rendimiento
 

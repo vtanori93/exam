@@ -103,11 +103,11 @@ Propaga señales de cancelación, cancela solicitudes obsoletas y descarta respu
 
 ### GitFlow, commits y publicación obligatorios
 
-1. Antes de editar por cada solicitud nueva, crea una rama de trabajo desde la base aplicable y conserva los cambios existentes del usuario. Usa `feature/<tema>` para trabajo que integra en `develop`, `release/<versión>` para preparar una entrega y `hotfix/<tema>` para corregir una entrega en `master`. Integra el proyecto terminado en `master`. Sincroniza las entregas y correcciones con `develop` cuando esa rama exista.
+1. Conserva los cambios existentes del usuario. Las ramas de trabajo son locales y parten de `master` o de una entrega pendiente. `master` es el destino de integración y la única rama que se publica para las entregas del portal.
 2. Usa Conventional Commits con el formato `tipo(alcance): descripción` en el encabezado. Usa `feat` para funcionalidad, `fix` para correcciones, `docs` para documentación, `test` para pruebas, `refactor` para reorganización, `perf` para mejoras de rendimiento, `ci` para automatización y `chore` para configuración o mantenimiento. Ejemplo de alta inicial en Git, `chore(repo): registra la configuración inicial del portal`.
 3. Documenta cada cambio que vaya a Git. El commit explica qué cambió, por qué y qué se verificó. La documentación afectada refleja el comportamiento y el PR resume el alcance, los resultados reales de los controles y las limitaciones relevantes. Mantén secretos, archivos `.env` y reportes generados fuera del commit.
 4. Publica solo cuando el usuario pida subir los cambios. Antes del primer push y de cualquier actualización del PR, ejecuta `make --keep-going lint-frontend typecheck quality-env quality` sobre el contenido final en un entorno local autorizado. Todos los controles deben terminar con código cero. Cualquier fallo bloquea el push, la apertura del PR y el merge hasta corregir el hallazgo y repetir los controles. Un commit puede conservarse localmente mientras la publicación esté bloqueada.
-5. Con calidad local aprobada y autorización del usuario, publica mediante un PR como flujo habitual. Cumple las reglas de protección del repositorio y los checks obligatorios que estén configurados. Si el usuario autoriza expresamente la integración directa, integra en `master` mediante avance rápido cuando su historial lo permita. Mantén los cambios en la rama de trabajo si falta la rama base remota o el repositorio rechaza la integración.
+5. Con calidad local aprobada y autorización del usuario, integra en `master` y publica esa rama. Usa un avance rápido cuando el historial lo permita. Cumple las reglas de protección y los checks del repositorio remoto. Si la protección exige un PR, apunta a `master` y explica el requisito antes de publicar una rama de trabajo.
 
 [Flujo de publicación y evidencia](docs/quality.md#gitflow-y-validación-local)
 
@@ -145,4 +145,4 @@ Escribe código propio con tipos estrictos. Valida los datos externos antes de u
 
 ## Diálogos y experiencia
 
-Usa el controlador del layout para preguntas, confirmaciones y errores. Comparte el host y su gestión de foco. Usa retroalimentación persistente para éxitos y mensajes asociados al campo para validación. Evita avisos flotantes transitorios y APIs nativas de confirmación de la aplicación. Consulta el estado de las escrituras inciertas antes de enviarlas otra vez.
+Usa el controlador del layout para preguntas, confirmaciones y errores. Comparte el host y su gestión de foco. Muestra avisos, éxitos, errores y validaciones en el diálogo personalizado. Asocia los detalles al campo mediante atributos accesibles y restaura el foco al cerrar. Evita avisos flotantes transitorios y APIs nativas de confirmación de la aplicación. Consulta el estado de las escrituras inciertas antes de enviarlas otra vez.
