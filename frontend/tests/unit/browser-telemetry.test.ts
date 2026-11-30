@@ -195,6 +195,26 @@ it('limita los eventos sin depender de la respuesta del servidor', async () => {
   stop();
 });
 
+it('mantiene activa la telemetría si el observador de vitales falla al iniciar', async () => {
+  const environment = browserEnvironment({
+    userAgent: 'Chromium',
+    webdriver: true,
+    width: 1280,
+    pointer: 'fine',
+  });
+  vitalCallbacks.onLCP.mockImplementationOnce(() => {
+    throw new Error('Observador no disponible.');
+  });
+  const { observeBrowser, reportBrowser } =
+    await import('../../src/lib/shared/presentation/browser-telemetry');
+  const stop = observeBrowser();
+  await vi.waitFor(() => expect(vitalCallbacks.onLCP).toHaveBeenCalledOnce());
+  expect(vitalCallbacks.onCLS).not.toHaveBeenCalled();
+  reportBrowser('navigation_client');
+  expect(environment.report(1)).toMatchObject({ kind: 'navigation_client' });
+  stop();
+});
+
 it('registra una sola vez un desbordamiento móvil sin mandar medidas', async () => {
   vi.spyOn(Math, 'random').mockReturnValue(0.9);
   const { browser, fetcher, report, root } = browserEnvironment({

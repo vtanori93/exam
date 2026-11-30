@@ -10,7 +10,7 @@ const parsed: unknown = JSON.parse(
 assert.ok(isRecord(parsed), 'Manifiesto inválido.');
 const manifest = parsed;
 const swagger = Object.keys(manifest).find((entry) =>
-  entry.includes('swagger-ui-bundle.js'),
+  entry.endsWith('/swagger-ui-client.ts'),
 );
 assert.ok(swagger, 'Falta el fragmento de Swagger.');
 const documentation = Object.values(manifest).find(

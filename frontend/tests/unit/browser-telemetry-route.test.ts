@@ -70,6 +70,31 @@ it('rechaza eventos de otro origen o con cuerpo por encima del límite', async (
   expect(recordBrowser).not.toHaveBeenCalled();
 });
 
+it('conserva el rechazo por tamaño aunque falle la cancelación del flujo', async () => {
+  const cancel = vi.fn(() =>
+    Promise.reject(new Error('Transporte interrumpido')),
+  );
+  const stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new Uint8Array(browserEventLimit + 1));
+    },
+    cancel,
+  });
+  const origin = 'https://portal.test';
+  const headers = { Origin: origin, 'Content-Type': 'application/json' };
+  const init = {
+    method: 'POST',
+    headers,
+    body: stream,
+    duplex: 'half',
+  } as const;
+  const request = new Request(origin + '/api/telemetry', init);
+  const response = await POST(eventFor(request, '/api/telemetry'));
+  expect(response.status).toBe(413);
+  expect(cancel).toHaveBeenCalledOnce();
+  expect(recordBrowser).not.toHaveBeenCalled();
+});
+
 it('registra solo dimensiones autorizadas y asigna valores predeterminados', async () => {
   expect((await submit(JSON.stringify(general))).status).toBe(204);
   expect(recordBrowser).toHaveBeenCalledWith(

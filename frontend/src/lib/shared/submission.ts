@@ -72,7 +72,7 @@ export function submission(
           await dialogs.open(
             errorDialog(
               options.operation,
-              new RequestProblem(result.status ?? result.error.status ?? 503, {
+              new RequestProblem(result.status ?? result.error.status, {
                 message: '',
                 errors: [],
               }),

@@ -46,7 +46,7 @@
           <th scope="row" role="rowheader">{customer.name}</th>
           <td role="cell">
             <span class="card-label" aria-hidden="true">{$t('Correo')}</span>
-            {customer.email}
+            <span>{customer.email}</span>
           </td>
           <td role="cell">
             <span class="card-label" aria-hidden="true">{$t('Estado')}</span>

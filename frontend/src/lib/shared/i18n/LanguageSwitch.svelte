@@ -26,7 +26,6 @@
 {#if compact}
   <SelectField
     label={$t('Idioma')}
-    placeholder={$t('Idioma')}
     value={$locale}
     {options}
     variant="compact"

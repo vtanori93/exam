@@ -100,7 +100,6 @@
     <p class="range" aria-live="polite">{rangeLabel}</p>
     <SelectField
       label={$t('Clientes por página')}
-      placeholder={$t('Selecciona una cantidad')}
       value={String(size)}
       {options}
       variant="compact"

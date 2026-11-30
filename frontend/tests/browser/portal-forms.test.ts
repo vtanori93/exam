@@ -1,16 +1,23 @@
-import { mount, unmount } from 'svelte';
+import { flushSync, mount, unmount } from 'svelte';
 import { enhance, type SubmitFunction } from '$app/forms';
-import { goto } from '$app/navigation';
+import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
+import { match } from '$app/paths';
 import { page, userEvent } from 'vitest/browser';
 import { afterEach, expect, it, vi } from 'vitest';
+import { writable } from 'svelte/store';
 import RouteView from '../unit/fixtures/RouteView.svelte';
 import type { View } from '../unit/fixtures/route-view';
+import { watchCustomerChanges } from '../../src/lib/modules/customers/infrastructure/events';
 
 vi.mock('$app/forms', () => ({ enhance: vi.fn() }));
 vi.mock('$app/navigation', () => ({
   afterNavigate: vi.fn(),
   beforeNavigate: vi.fn(),
   goto: vi.fn(),
+}));
+vi.mock(import('$app/paths'), async (original) => ({
+  ...(await original()),
+  match: vi.fn(),
 }));
 vi.mock('$app/state', () => ({
   page: {
@@ -19,8 +26,12 @@ vi.mock('$app/state', () => ({
     url: new URL(location.href),
   },
 }));
+vi.mock('../../src/lib/modules/customers/infrastructure/events', () => ({
+  watchCustomerChanges: vi.fn(() => () => {}),
+}));
 
 let view: ReturnType<typeof RouteView> | undefined;
+const updates = writable<View | null>(null);
 
 afterEach(async () => {
   if (view) await unmount(view);
@@ -28,18 +39,26 @@ afterEach(async () => {
   vi.restoreAllMocks();
   vi.mocked(enhance).mockClear();
   vi.mocked(goto).mockReset();
+  vi.mocked(match).mockReset();
+  vi.mocked(afterNavigate).mockClear();
+  vi.mocked(beforeNavigate).mockClear();
+  vi.mocked(watchCustomerChanges).mockClear();
+  updates.set(null);
 });
 
 function open(route: View) {
-  view = mount(RouteView, { target: document.body, props: { view: route } });
+  view = mount(RouteView, {
+    target: document.body,
+    props: { view: route, updates },
+  });
 }
 
-function login(retryUntil?: number) {
+function login(retryUntil?: number, sessionExpired = false) {
   open({
     name: 'login',
     props: {
       params: {},
-      data: { sessionExpired: false, locale: 'es-MX' },
+      data: { sessionExpired, locale: 'es-MX' },
       form: retryUntil ? { username: '', retryUntil } : null,
     },
   });
@@ -63,7 +82,16 @@ function action() {
 }
 
 it('permite ver y ocultar la contraseña con una etiqueta accesible', async () => {
-  login();
+  await page.viewport(1280, 720);
+  login(undefined, true);
+  await expect
+    .element(page.getByRole('textbox', { name: 'Usuario' }))
+    .toHaveFocus();
+  await expect
+    .element(
+      page.getByText('Tu sesión terminó. Ingresa de nuevo para continuar.'),
+    )
+    .toBeVisible();
   const field = page.getByPlaceholder('Tu contraseña');
   await field.fill('synthetic-password');
   await expect.element(field).toHaveAttribute('type', 'password');
@@ -90,6 +118,47 @@ it('cambia el idioma desde el selector con el teclado y conserva el foco', async
   expect(document.cookie).toContain('portal_locale=en-MX');
 });
 
+it('conserva foco al soltar el indicador de actividad y registra navegación de cliente', async () => {
+  const response = Promise.withResolvers<Response>();
+  const transport = vi
+    .spyOn(window, 'fetch')
+    .mockImplementation((input) =>
+      input === '/api/customers'
+        ? response.promise
+        : Promise.resolve(new Response(null, { status: 204 })),
+    );
+  login();
+  const username = page.getByRole('textbox', { name: 'Usuario' });
+  await username.fill('member@example.test');
+  const [navigation] = vi.mocked(afterNavigate).mock.calls[0] ?? [];
+  if (!navigation) throw new Error('Falta el observador de navegación.');
+  const transition = {
+    from: null,
+    to: null,
+    shallow: false,
+    willUnload: false,
+    complete: Promise.resolve(),
+  } as const;
+  navigation({ ...transition, type: 'enter' });
+  navigation({ ...transition, type: 'goto' });
+  const pending = fetch('/api/customers');
+  flushSync();
+  await expect.element(page.getByRole('progressbar')).toBeVisible();
+  expect(document.querySelector('.page-content')?.hasAttribute('inert')).toBe(
+    true,
+  );
+  response.resolve(new Response(null, { status: 204 }));
+  await pending;
+  await expect.element(username).toHaveFocus();
+  expect(
+    transport.mock.calls.some(
+      ([, init]) =>
+        typeof init?.body === 'string' &&
+        init.body.includes('navigation_client'),
+    ),
+  ).toBe(true);
+});
+
 it('marca los campos inválidos y devuelve el foco al primero al cerrar el diálogo', async () => {
   login();
   await expect
@@ -113,6 +182,12 @@ it('marca los campos inválidos y devuelve el foco al primero al cerrar el diál
 
 it.each([
   { type: 'failure', status: 401, location: '/login', data: {} },
+  {
+    type: 'failure',
+    status: 429,
+    location: '/login',
+    data: { requestId: 'request-test', retryUntil: Date.now() + 30_000 },
+  },
   {
     type: 'error',
     error: { status: 503, message: 'Synthetic private detail' },
@@ -211,22 +286,26 @@ it('distingue cancelar y confirmar un cambio en el formulario de estado', async 
     .toBeEnabled();
 });
 
-function directory(status = 0) {
-  open({
+function directoryRoute(status = 0, retryUntil?: number, total = 51) {
+  return {
     name: 'customers',
     props: {
       data: {
         ...session,
         customers: {
-          value: { items: status ? [] : [customer], total: status ? 0 : 51 },
+          value: { items: status ? [] : [customer], total: status ? 0 : total },
           status,
-          retryUntil: undefined,
+          retryUntil,
         },
       },
       form: null,
       params: {},
     },
-  });
+  } satisfies View;
+}
+
+function directory(status = 0, retryUntil?: number, total = 51) {
+  open(directoryRoute(status, retryUntil, total));
 }
 
 it('reinicia la página al buscar y sustituye la tabla por el estado vacío de la consulta', async () => {
@@ -264,7 +343,9 @@ it('reinicia la página al buscar y sustituye la tabla por el estado vacío de l
   });
   directory();
   await page.getByRole('button', { name: 'Siguiente', exact: true }).click();
-  await expect.element(page.getByText('Página 2 de 3')).toBeVisible();
+  await expect
+    .element(page.getByRole('button', { name: 'Página 2', exact: true }))
+    .toHaveAttribute('aria-current', 'page');
   expect(request?.search).toBe('?page=2');
   await page
     .getByRole('searchbox', { name: 'Buscar' })
@@ -288,6 +369,215 @@ it('redirige al login cuando vence la sesión al abrir el directorio', async () 
   );
 });
 
+function directoryReply(url: URL, items = [customer], total = 1) {
+  const number = Number(url.searchParams.get('page') ?? 1);
+  const size = Number(url.searchParams.get('page_size') ?? 25);
+  const pages = Math.ceil(total / size);
+  return Response.json({
+    success: true,
+    data: items,
+    error: null,
+    meta: {
+      request_id: 'a'.repeat(32),
+      trace_id: null,
+      timestamp: customer.created_at,
+      pagination: {
+        page: number,
+        page_size: size,
+        total_items: total,
+        total_pages: pages,
+        has_next: number < pages,
+        has_previous: number > 1 && pages > 0,
+      },
+    },
+  });
+}
+
+function directoryTransport(
+  respond: (
+    url: URL,
+    signal: AbortSignal | null | undefined,
+  ) => Promise<Response>,
+) {
+  return vi.spyOn(window, 'fetch').mockImplementation((input, init) => {
+    const url = new URL(
+      input instanceof Request ? input.url : input,
+      location.origin,
+    );
+    return url.pathname === '/api/customers'
+      ? respond(url, init?.signal)
+      : Promise.resolve(new Response(null, { status: 204 }));
+  });
+}
+
+function refreshDirectory() {
+  const [refresh] = vi.mocked(watchCustomerChanges).mock.calls[0] ?? [];
+  if (!refresh) throw new Error('Falta el observador del directorio.');
+  refresh();
+}
+
+it('aplica el filtro y el tamaño de página y distingue una página fuera de rango', async () => {
+  const respond = vi.fn((url: URL) =>
+    Promise.resolve(
+      url.searchParams.has('page')
+        ? directoryReply(url, [], 1)
+        : directoryReply(url, [customer], 400),
+    ),
+  );
+  directoryTransport(respond);
+  directory(0, undefined, 400);
+  const state = page.getByRole('combobox', { name: 'Estado', exact: true });
+  await state.click();
+  await page.getByRole('option', { name: 'Activos' }).click();
+  await vi.waitFor(() =>
+    expect(respond.mock.calls.at(-1)?.[0].search).toBe('?status=ACTIVE'),
+  );
+  await page.getByRole('combobox', { name: 'Clientes por página' }).click();
+  await page.getByRole('option', { name: '50', exact: true }).click();
+  await expect
+    .element(page.getByRole('button', { name: 'Página 1', exact: true }))
+    .toHaveAttribute('aria-current', 'page');
+  expect(respond.mock.calls.at(-1)?.[0].search).toBe(
+    '?status=ACTIVE&page_size=50',
+  );
+  await page.getByRole('button', { name: 'Última página' }).click();
+  await expect
+    .element(page.getByText('Esta página ya no está disponible.'))
+    .toBeVisible();
+  await page.getByRole('button', { name: 'Anterior' }).click();
+  await expect
+    .element(page.getByRole('button', { name: 'Página 1', exact: true }))
+    .toHaveAttribute('aria-current', 'page');
+});
+
+it('respeta Retry-After y permite reintentar una vez vencido el límite', async () => {
+  const respond = vi
+    .fn()
+    .mockResolvedValueOnce(
+      new Response(null, { status: 429, headers: { 'Retry-After': '60' } }),
+    )
+    .mockImplementation((url: URL) => Promise.resolve(directoryReply(url)));
+  directoryTransport(respond);
+  directory();
+  await page.getByRole('button', { name: 'Siguiente', exact: true }).click();
+  const dialog = page.getByRole('alertdialog');
+  await expect
+    .element(dialog.getByText('Espera 60 s antes de volver a intentar.'))
+    .toBeVisible();
+  await dialog.getByRole('button', { name: 'Cerrar' }).click();
+  refreshDirectory();
+  await page.getByRole('button', { name: 'Reintentar consulta' }).click();
+  await expect.element(dialog).toBeVisible();
+  expect(respond).toHaveBeenCalledOnce();
+  await dialog.getByRole('button', { name: 'Cerrar' }).click();
+  const now = Date.now();
+  vi.spyOn(Date, 'now').mockReturnValue(now + 61_000);
+  await page.getByRole('button', { name: 'Reintentar consulta' }).click();
+  await expect
+    .element(page.getByRole('link', { name: 'Ver detalle de Ana' }))
+    .toBeVisible();
+  expect(respond).toHaveBeenCalledTimes(2);
+});
+
+it('reemplaza una consulta obsoleta y reconcilia cambios en segundo plano sin vaciar la tabla', async () => {
+  const pending = Promise.withResolvers<Response>();
+  let obsolete: AbortSignal | null | undefined;
+  const respond = vi.fn((url: URL, signal: AbortSignal | null | undefined) => {
+    if (url.searchParams.get('search') === 'Ana') {
+      obsolete = signal;
+      return pending.promise;
+    }
+    return Promise.resolve(directoryReply(url));
+  });
+  directoryTransport(respond);
+  directory();
+  const search = page.getByRole('searchbox', { name: 'Buscar' });
+  await search.fill('Ana');
+  await vi.waitFor(() => expect(respond).toHaveBeenCalledOnce());
+  refreshDirectory();
+  expect(respond).toHaveBeenCalledOnce();
+  const input = search.element();
+  if (!(input instanceof HTMLInputElement))
+    throw new Error('Falta el campo de búsqueda.');
+  input.value = 'Sam';
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  await vi.waitFor(() => expect(obsolete?.aborted).toBe(true));
+  pending.resolve(new Response(null, { status: 503 }));
+  await expect
+    .element(page.getByRole('link', { name: 'Ver detalle de Ana' }))
+    .toBeVisible();
+  respond.mockResolvedValueOnce(new Response(null, { status: 403 }));
+  refreshDirectory();
+  await vi.waitFor(() => expect(respond).toHaveBeenCalledTimes(3));
+  await expect
+    .element(page.getByRole('link', { name: 'Ver detalle de Ana' }))
+    .toBeVisible();
+  respond.mockResolvedValueOnce(
+    directoryReply(new URL('/api/customers', location.origin), [], 0),
+  );
+  refreshDirectory();
+  await expect
+    .element(page.getByText('No se encontraron coincidencias.'))
+    .toBeVisible();
+  respond.mockResolvedValueOnce(new Response(null, { status: 401 }));
+  refreshDirectory();
+  await vi.waitFor(() =>
+    expect(goto).toHaveBeenCalledWith('/login?session=expired', {
+      replaceState: true,
+    }),
+  );
+});
+
+it('conserva un alta pendiente y presenta los errores de campo devueltos por el servidor', async () => {
+  directory();
+  await page.getByPlaceholder('Ej. Ana Pérez').fill('Ana');
+  await page.getByPlaceholder('Ej. ana@example.com').fill('ana@example.test');
+  const { input, submit } = action();
+  const finish = await submit(input);
+  if (!finish) throw new Error('Falta el resultado del alta.');
+  await expect
+    .element(page.getByRole('button', { name: 'Registrando…' }))
+    .toBeDisabled();
+  const update = vi.fn<() => Promise<void>>().mockImplementation(() => {
+    const next: Extract<View, { name: 'customers' }> = {
+      ...directoryRoute(),
+      props: {
+        ...directoryRoute().props,
+        form: {
+          name: 'Ana',
+          email: 'ana@example.test',
+          success: false,
+          errors: [
+            { field: 'name', message: 'Revisa el nombre.' },
+            { field: 'email', message: 'Correo duplicado.' },
+          ],
+        },
+      },
+    };
+    updates.set(next);
+    return Promise.resolve();
+  });
+  const result = finish({
+    ...input,
+    result: {
+      type: 'failure',
+      status: 409,
+      location: '/',
+      data: { requestId: 'synthetic-id' },
+    },
+    update,
+  });
+  const dialog = page.getByRole('alertdialog');
+  await expect.element(dialog).toBeVisible();
+  await userEvent.keyboard('{Escape}');
+  await result;
+  expect(update).toHaveBeenCalledWith({ reset: true });
+  await expect
+    .element(page.getByRole('button', { name: 'Registrar cliente' }))
+    .toBeEnabled();
+  await expect.element(page.getByText('Correo duplicado.')).toBeVisible();
+});
+
 it('renderiza los estados del catálogo y recupera el foco después de cerrar la navegación', async () => {
   await page.viewport(390, 844);
   open({ name: 'catalog' });
@@ -309,6 +599,14 @@ it('renderiza los estados del catálogo y recupera el foco después de cerrar la
   await dialog.getByRole('button', { name: 'Cerrar navegación' }).click();
   await expect.element(navigation).toHaveAttribute('aria-expanded', 'false');
   await expect.element(navigation).toHaveFocus();
+  await navigation.click();
+  window.dispatchEvent(new Event('resize'));
+  await expect.element(dialog).toBeVisible();
+  await page.viewport(1280, 720);
+  window.dispatchEvent(new Event('resize'));
+  await vi.waitFor(() =>
+    expect(document.querySelector('.drawer[open]')).toBeNull(),
+  );
 });
 
 it('configura Swagger sin adjuntar la sesión del panel', async () => {
@@ -336,6 +634,10 @@ it('configura Swagger sin adjuntar la sesión del panel', async () => {
     .element(page.getByText('Contrato de prueba', { exact: false }))
     .toBeVisible();
   expect(credentials).toBe('omit');
+  await page.getByRole('button', { name: 'English (MX)' }).click();
+  await expect
+    .element(page.getByRole('heading', { name: 'API documentation' }))
+    .toBeVisible();
 });
 
 it('ofrece volver al portal al fallar la carga del detalle', async () => {
@@ -347,4 +649,228 @@ it('ofrece volver al portal al fallar la carga del detalle', async () => {
   await vi.waitFor(() =>
     expect(goto).toHaveBeenCalledWith('/', { replaceState: true }),
   );
+});
+
+it('observa envíos POST nativos del mismo origen hasta el regreso de la página', async () => {
+  login();
+  flushSync();
+  const [form] = vi.mocked(enhance).mock.calls[0] ?? [];
+  if (!form) throw new Error('Falta el formulario nativo.');
+  const submit = () =>
+    new SubmitEvent('submit', { bubbles: true, cancelable: true });
+  const root = document.querySelector('.page-content');
+  root?.dispatchEvent(submit());
+  form.method = 'get';
+  form.dispatchEvent(submit());
+  form.method = 'post';
+  form.action = 'https://other.test/login';
+  form.dispatchEvent(submit());
+  form.action = '/login';
+  const cancelled = submit();
+  cancelled.preventDefault();
+  form.dispatchEvent(cancelled);
+  flushSync();
+  expect(root?.hasAttribute('inert')).toBe(false);
+
+  form.dispatchEvent(submit());
+  form.dispatchEvent(submit());
+  await expect.element(page.getByRole('progressbar')).toBeVisible();
+  window.dispatchEvent(new PageTransitionEvent('pageshow'));
+  await vi.waitFor(() => expect(root?.hasAttribute('inert')).toBe(false));
+});
+
+function detailRoute(sessionRemainingMs?: number): View {
+  return {
+    name: 'detail',
+    props: {
+      data: { ...session, customer, sessionRemainingMs },
+      form: null,
+      params: { customer_id: customer.id },
+    },
+  };
+}
+
+it('pide confirmación al salir con un cambio de estado pendiente', async () => {
+  open(detailRoute());
+  await expect
+    .element(page.getByRole('radio', { name: 'Pendiente' }))
+    .toBeChecked();
+  const [guard] = vi.mocked(beforeNavigate).mock.calls[0] ?? [];
+  if (!guard) throw new Error('Falta el guard de edición.');
+  const cancel = vi.fn();
+  const transition = {
+    type: 'goto',
+    from: null,
+    willUnload: false,
+    shallow: false,
+    complete: Promise.resolve(),
+    cancel,
+    to: {
+      url: new URL('/', location.origin),
+      params: {},
+      route: { id: '/(protected)' },
+      scroll: null,
+    },
+  } as const;
+  guard(transition);
+  expect(cancel).not.toHaveBeenCalled();
+  await page.getByRole('radio', { name: 'Activo' }).click();
+  await page.getByRole('radio', { name: 'Pendiente' }).click();
+  guard(transition);
+  expect(cancel).not.toHaveBeenCalled();
+  await page.getByRole('radio', { name: 'Activo' }).click();
+  guard(transition);
+  expect(cancel).toHaveBeenCalledOnce();
+  vi.mocked(match).mockResolvedValue({ id: '/(protected)', params: {} });
+  const dialog = page.getByRole('dialog', {
+    name: '¿Salir con cambios pendientes?',
+  });
+  await dialog.getByRole('button', { name: 'Descartar y salir' }).click();
+  await vi.waitFor(() => expect(goto).toHaveBeenCalledWith('/'));
+  await expect
+    .element(page.getByRole('radio', { name: 'Pendiente' }))
+    .toBeChecked();
+});
+
+it('redirige al login cuando vence la sesión con el portal abierto', async () => {
+  open(detailRoute(5));
+  await vi.waitFor(() =>
+    expect(goto).toHaveBeenCalledWith('/login?session=expired', {
+      replaceState: true,
+      invalidateAll: true,
+    }),
+  );
+});
+
+it('recupera un directorio inaccesible y conserva el filtro al volver a cargar datos de servidor', async () => {
+  const respond = vi.fn((url: URL) =>
+    Promise.resolve(directoryReply(url, [], 0)),
+  );
+  directoryTransport(respond);
+  directory(503, Date.now() - 1);
+  const dialog = page.getByRole('alertdialog');
+  await dialog.getByRole('button', { name: 'Volver a intentar' }).click();
+  await expect
+    .element(page.getByText('Aún no hay clientes registrados.'))
+    .toBeVisible();
+  await page.getByRole('combobox', { name: 'Estado', exact: true }).click();
+  await page.getByRole('option', { name: 'Activos' }).click();
+  await expect
+    .element(page.getByText('No se encontraron coincidencias.'))
+    .toBeVisible();
+  updates.set(directoryRoute());
+  await expect
+    .element(page.getByText('No se encontraron coincidencias.'))
+    .toBeVisible();
+  expect(respond).toHaveBeenCalledTimes(2);
+});
+
+it('ignora opciones de idioma ajenas al contrato antes de mejorar el selector', () => {
+  login();
+  const native = document.querySelector('select.native-select');
+  if (!(native instanceof HTMLSelectElement))
+    throw new Error('Falta el selector.');
+  native.add(new Option('Otro', 'unexpected'));
+  native.value = 'unexpected';
+  native.dispatchEvent(new Event('change', { bubbles: true }));
+  flushSync();
+  expect(document.documentElement.lang).toBe('es-MX');
+});
+
+it('conserva el resultado durante una consulta no autorizada y ofrece cerrar el aviso', async () => {
+  directoryTransport(() =>
+    Promise.resolve(new Response(null, { status: 403 })),
+  );
+  directory();
+  await page.getByRole('button', { name: 'Siguiente', exact: true }).click();
+  const dialog = page.getByRole('alertdialog', { name: 'Acceso restringido' });
+  await dialog.getByRole('button', { name: 'Cerrar' }).click();
+  expect(goto).not.toHaveBeenCalled();
+  await expect
+    .element(page.getByRole('button', { name: 'Reintentar consulta' }))
+    .toBeVisible();
+});
+
+it('ignora el tamaño y página actuales al interactuar con el paginador', async () => {
+  const respond = vi.fn((url: URL) => Promise.resolve(directoryReply(url)));
+  directoryTransport(respond);
+  directory();
+  await page.getByRole('button', { name: 'Página 1', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Clientes por página' }).click();
+  await page.getByRole('option', { name: '25', exact: false }).click();
+  expect(respond).not.toHaveBeenCalled();
+});
+
+it('deja la navegación cerrada cuando cambia la ruta en el escritorio', async () => {
+  await page.viewport(1280, 720);
+  open({ name: 'catalog' });
+  const [notify] = vi.mocked(afterNavigate).mock.calls[1] ?? [];
+  if (!notify) throw new Error('Falta el observador de navegación protegida.');
+  notify({
+    type: 'goto',
+    from: null,
+    to: null,
+    willUnload: false,
+    shallow: false,
+    complete: Promise.resolve(),
+  });
+  expect(document.querySelector('.drawer[open]')).toBeNull();
+});
+
+it('descarta el diálogo de error sin navegar cuando el usuario lo cierra', async () => {
+  open({ name: 'error' });
+  const dialog = page.getByRole('alertdialog');
+  await dialog.getByRole('button', { name: 'Cerrar' }).click();
+  expect(goto).not.toHaveBeenCalled();
+});
+
+it('no carga el contrato Swagger después de abandonar la vista', async () => {
+  const transport = vi
+    .spyOn(window, 'fetch')
+    .mockResolvedValue(new Response(null, { status: 204 }));
+  open({ name: 'docs' });
+  flushSync();
+  if (!view) throw new Error('Falta la vista Swagger.');
+  await unmount(view);
+  view = undefined;
+  await vi.dynamicImportSettled();
+  expect(
+    transport.mock.calls.some(
+      ([input]) =>
+        typeof input === 'string' && input.endsWith('/api/openapi.json'),
+    ),
+  ).toBe(false);
+});
+
+it('tolera que el formulario de acceso se desmonte después de navegar', async () => {
+  login();
+  await page
+    .getByRole('textbox', { name: 'Usuario' })
+    .fill('member@example.test');
+  await page.getByPlaceholder('Tu contraseña').fill('synthetic-password');
+  const { input, submit } = action();
+  const finish = await submit(input);
+  if (!finish) throw new Error('Falta el resultado de acceso.');
+  const update = vi.fn<() => Promise<void>>().mockImplementation(async () => {
+    input.formElement.replaceChildren();
+    if (view) await unmount(view);
+    view = undefined;
+  });
+  await finish({
+    ...input,
+    result: { type: 'redirect', location: '/', status: 303 },
+    update,
+  });
+  expect(update).toHaveBeenCalledWith({ reset: false });
+});
+
+it('ignora eventos de cambio que no provienen del selector de estado', async () => {
+  open(detailRoute());
+  flushSync();
+  const [form] = vi.mocked(enhance).mock.calls[0] ?? [];
+  if (!form) throw new Error('Falta el formulario de estado.');
+  form.dispatchEvent(new Event('change', { bubbles: true }));
+  await expect
+    .element(page.getByRole('radio', { name: 'Pendiente' }))
+    .toBeChecked();
 });

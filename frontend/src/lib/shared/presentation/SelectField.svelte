@@ -14,7 +14,7 @@
     leading,
   }: {
     label: string;
-    placeholder: string;
+    placeholder?: string;
     value: string;
     options: { value: string; text: string }[];
     onSelect: (value: string) => void;
@@ -25,12 +25,13 @@
     leading?: Snippet<[string]>;
   } = $props();
   const id = $props.id();
+  const fallback = $derived(placeholder ?? label);
   let enhanced = $state(false);
   let open = $state(false);
   let cursor = $state(0);
   let above = $state(false);
   let available = $state(224);
-  let trigger = $state<HTMLButtonElement>();
+  let trigger: HTMLButtonElement;
   let list = $state<HTMLUListElement>();
   let container: HTMLDivElement;
   const selected = $derived(options.find((item) => item.value === value));
@@ -62,16 +63,14 @@
   });
 
   function show() {
-    const bounds = trigger?.getBoundingClientRect();
-    if (bounds) {
-      const viewport = window.visualViewport;
-      const top = viewport?.offsetTop ?? 0;
-      const bottom = top + (viewport?.height ?? window.innerHeight);
-      const below = bottom - bounds.bottom;
-      const before = bounds.top - top;
-      above = below < 200 && before > below;
-      available = Math.max(44, Math.min(224, (above ? before : below) - 8));
-    }
+    const bounds = trigger.getBoundingClientRect();
+    const viewport = window.visualViewport;
+    const top = viewport?.offsetTop ?? 0;
+    const bottom = top + (viewport?.height ?? window.innerHeight);
+    const below = bottom - bounds.bottom;
+    const before = bounds.top - top;
+    above = below < 200 && before > below;
+    available = Math.max(44, Math.min(224, (above ? before : below) - 8));
     cursor = Math.max(
       0,
       options.findIndex((item) => item.value === value),
@@ -84,7 +83,7 @@
     if (disabled || !option) return;
     onSelect(option.value);
     open = false;
-    trigger?.focus();
+    trigger.focus();
   }
 
   function handleKey(event: KeyboardEvent) {
@@ -118,75 +117,89 @@
   class:dark={tone === 'dark'}
   bind:this={container}
 >
-  <label class:sr-only={hideLabel} for={id} id={id + '-label'}>{label}</label>
-  {#if enhanced}
-    <button
-      {id}
-      type="button"
-      {disabled}
-      class="select-trigger"
-      bind:this={trigger}
-      role="combobox"
-      aria-labelledby={id + '-label'}
-      aria-expanded={open}
-      aria-controls={id + '-list'}
-      aria-activedescendant={open ? id + '-option-' + cursor : undefined}
-      onclick={() => {
-        trigger?.focus({ preventScroll: true });
-        if (open) open = false;
-        else show();
+  <label
+    class:sr-only={hideLabel}
+    for={id + (enhanced ? '-trigger' : '-native')}
+    id={id + '-label'}
+  >
+    {label}
+  </label>
+  <button
+    id={id + '-trigger'}
+    type="button"
+    {disabled}
+    hidden={!enhanced}
+    class="select-trigger"
+    bind:this={trigger}
+    role="combobox"
+    aria-labelledby={id + '-label'}
+    aria-expanded={open}
+    aria-controls={id + '-list'}
+    aria-activedescendant={open ? id + '-option-' + cursor : undefined}
+    onclick={() => {
+      trigger.focus({ preventScroll: true });
+      if (open) open = false;
+      else show();
+    }}
+    onkeydown={handleKey}
+  >
+    {#if selected}{@render leading?.(selected.value)}{/if}
+    <span class="selected-value" class:placeholder={!hasSelection}>
+      {hasSelection ? selected?.text : fallback}
+    </span>
+    <span class="chevron"><MaterialIcon name="keyboard_arrow_down" /></span>
+  </button>
+  <ul
+    id={id + '-list'}
+    bind:this={list}
+    role="listbox"
+    aria-labelledby={id + '-label'}
+    hidden={!open}
+    class:above
+    style:max-block-size={available + 'px'}
+  >
+    {#each options as item, index (item.value)}
+      <li
+        id={id + '-option-' + index}
+        role="option"
+        aria-selected={value === item.value}
+        class:pointed={cursor === index}
+        onpointermove={() => {
+          cursor = index;
+        }}
+        onclick={() => select(index)}
+        onkeydown={handleKey}
+      >
+        {@render leading?.(item.value)}
+        <span>{item.text}</span>
+        {#if value === item.value}<span
+            class="selection-mark"
+            aria-hidden="true"
+          >
+            ✓
+          </span>{/if}
+      </li>
+    {/each}
+  </ul>
+  <select
+    id={id + '-native'}
+    class="native-select"
+    {disabled}
+    hidden={enhanced}
+    onchange={(event) => onSelect(event.currentTarget.value)}
+  >
+    {#if !selected && !options.some((item) => item.value === '')}
+      <option value="" selected disabled>{fallback}</option>
+    {/if}
+    {#each options as item (item.value)}
+      {@const attributes = {
+        value: item.value,
+        selected: item.value === value,
       }}
-      onkeydown={handleKey}
-    >
-      {#if selected}{@render leading?.(selected.value)}{/if}
-      <span class="selected-value" class:placeholder={!hasSelection}>
-        {hasSelection ? selected?.text : placeholder}
-      </span>
-      <span class="chevron"><MaterialIcon name="keyboard_arrow_down" /></span>
-    </button>
-    <ul
-      id={id + '-list'}
-      bind:this={list}
-      role="listbox"
-      aria-labelledby={id + '-label'}
-      hidden={!open}
-      class:above
-      style:max-block-size={available + 'px'}
-    >
-      {#each options as item, index (item.value)}
-        <li
-          id={id + '-option-' + index}
-          role="option"
-          aria-selected={value === item.value}
-          class:pointed={cursor === index}
-          onpointermove={() => {
-            cursor = index;
-          }}
-          onclick={() => select(index)}
-          onkeydown={handleKey}
-        >
-          {@render leading?.(item.value)}
-          {item.text}
-          {#if value === item.value}<span aria-hidden="true">✓</span>{/if}
-        </li>
-      {/each}
-    </ul>
-  {:else}
-    <select
-      {id}
-      class="native-select"
-      {disabled}
-      value={selected?.value ?? ''}
-      onchange={(event) => onSelect(event.currentTarget.value)}
-    >
-      {#if !selected && !options.some((item) => item.value === '')}
-        <option value="" disabled>{placeholder}</option>
-      {/if}
-      {#each options as item (item.value)}<option value={item.value}>
-          {item.value ? item.text : placeholder}
-        </option>{/each}
-    </select>
-  {/if}
+      <option {...attributes}>
+        {item.value ? item.text : fallback}
+      </option>{/each}
+  </select>
 </div>
 
 <style>
@@ -234,7 +247,7 @@
     justify-content: start;
     gap: var(--space-2);
   }
-  .dark li > span:last-child {
+  .dark .selection-mark {
     margin-inline-start: auto;
   }
   @media (max-width: 520px) {
@@ -263,6 +276,10 @@
     gap: var(--space-2);
     cursor: pointer;
     text-align: left;
+  }
+  .select-trigger[hidden],
+  .native-select[hidden] {
+    display: none;
   }
   .placeholder {
     color: var(--muted);

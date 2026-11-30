@@ -1,5 +1,10 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { readResponse, retryDeadline } from '../../src/lib/shared/problem';
+import {
+  businessEnvelope,
+  readResponse,
+  retryDeadline,
+} from '../../src/lib/shared/problem';
+import { apiProblem } from '../../src/lib/shared/api-error';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -100,4 +105,29 @@ it('acepta una respuesta OAuth válida sin envoltura de negocio', async () => {
   await expect(
     readResponse(Response.json([]), isList, 'oauth'),
   ).resolves.toEqual([]);
+});
+
+it('conserva un error OAuth2 estándar en una solicitud mal formada', async () => {
+  const response = apiProblem(400, 'Solicitud inválida.', { oauth: true });
+  await expect(readResponse(response, isList, 'oauth')).rejects.toMatchObject({
+    status: 400,
+    problem: { code: 'invalid_request', message: 'Solicitud inválida.' },
+  });
+});
+
+it('separa metadatos válidos del resultado de una envoltura inconsistente', () => {
+  const meta = {
+    request_id: 'a'.repeat(32),
+    trace_id: 'b'.repeat(32),
+    timestamp: '2026-01-01T00:00:00Z',
+    pagination: null,
+  };
+  const response = { success: true, data: [], error: null, meta };
+  expect(businessEnvelope(response)).toMatchObject({ data: [], meta });
+  expect(
+    businessEnvelope({ ...response, meta: { ...meta, trace_id: 'invalid' } }),
+  ).toBeUndefined();
+  expect(
+    businessEnvelope({ ...response, success: false, error: null }),
+  ).toBeUndefined();
 });

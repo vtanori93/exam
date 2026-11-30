@@ -8,8 +8,21 @@ import { customerApi } from '#lib/modules/customers/infrastructure/http.ts';
 import { RequestProblem, type Problem } from '#lib/shared/problem.ts';
 import { checkWrite } from '#lib/server/bff.ts';
 import { actionProblem, expireSession } from '#lib/server/action.ts';
+import type { CustomerPage } from '#lib/modules/customers/domain/customer.ts';
 
-export const load: PageServerLoad = async ({ locals, fetch, cookies }) => {
+interface DirectoryData {
+  customers: {
+    value: CustomerPage;
+    status: number;
+    retryUntil: number | undefined;
+  };
+}
+
+export const load = async ({
+  locals,
+  fetch,
+  cookies,
+}: Parameters<PageServerLoad>[0]): Promise<DirectoryData> => {
   requireIdentity(locals);
   try {
     return {

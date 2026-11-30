@@ -108,3 +108,20 @@ it('utiliza los parámetros al descartar cambios y abrir otro cliente', async ()
   dialogs.finish('accepted');
   await vi.waitFor(() => expect(goto).toHaveBeenCalledWith('/customers/other'));
 });
+
+it('recupera la navegación después de un fallo y asigna destinos externos', async () => {
+  const assign = vi.fn();
+  vi.stubGlobal('window', { location: { assign } });
+  vi.mocked(match)
+    .mockResolvedValueOnce({ id: '/login', params: {} })
+    .mockResolvedValueOnce(null);
+  vi.mocked(goto).mockRejectedValueOnce(new Error('Navegación interrumpida'));
+  guardChanges(() => true, vi.fn());
+  navigate(destination('/login', '/login'));
+  dialogs.finish('accepted');
+  await vi.waitFor(() => expect(goto).toHaveBeenCalledWith('/login'));
+  const outside = destination(null, 'https://outside.test/');
+  navigate(outside);
+  dialogs.finish('accepted');
+  await vi.waitFor(() => expect(assign).toHaveBeenCalledWith(outside.url));
+});

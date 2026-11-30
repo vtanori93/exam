@@ -7,22 +7,22 @@ const labels: Record<Status, string> = {
   BLOCKED: 'Bloqueado',
 };
 
-const formatters = new Map<Locale, Intl.DateTimeFormat>(
-  (['es-MX', 'en-MX'] as const).map((locale) => [
-    locale,
-    new Intl.DateTimeFormat(locale, {
-      timeZone: 'America/Mexico_City',
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-    }),
-  ]),
-);
+const dateOptions = {
+  timeZone: 'America/Mexico_City',
+  year: 'numeric',
+  month: 'short',
+  day: 'numeric',
+} as const satisfies Intl.DateTimeFormatOptions;
+
+const formatters: Record<Locale, Intl.DateTimeFormat> = {
+  'es-MX': new Intl.DateTimeFormat('es-MX', dateOptions),
+  'en-MX': new Intl.DateTimeFormat('en-MX', dateOptions),
+};
 
 export function formatStatus(status: Status): string {
   return labels[status];
 }
 
 export function formatDate(isoDate: string, locale: Locale): string {
-  return formatters.get(locale)?.format(new Date(isoDate)) ?? isoDate;
+  return formatters[locale].format(new Date(isoDate));
 }

@@ -48,7 +48,8 @@ export function outgoingRequest(
   headers: Headers,
   handler: () => Promise<Response>,
 ) {
-  const route = (path.split('?')[0] ?? '/').replace(
+  const queryStart = path.indexOf('?');
+  const route = (queryStart === -1 ? path : path.slice(0, queryStart)).replace(
     /(\/customers\/)[^/]+/,
     '$1{customer_id}',
   );

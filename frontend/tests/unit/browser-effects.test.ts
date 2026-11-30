@@ -64,6 +64,17 @@ it('reconecta el canal, solo invalida ante avisos y cancela la reconciliación a
   expect(Socket.opened).toHaveLength(3);
 });
 
+it('usa un canal local sin TLS cuando el portal funciona en HTTP', () => {
+  vi.stubGlobal('window', { location: new URL('http://localhost:3000/') });
+  vi.stubGlobal('WebSocket', Socket);
+  Socket.opened = [];
+  const stop = watchCustomerChanges(vi.fn());
+  expect(Socket.opened[0]?.url.href).toBe(
+    'ws://localhost:3000/api/customers/events',
+  );
+  stop();
+});
+
 it('sigue peticiones API, acciones y cargas de datos del mismo origen', async () => {
   const origin = 'https://portal.test';
   const upstream = vi.fn<typeof fetch>().mockResolvedValue(new Response());
@@ -99,4 +110,18 @@ it('sigue peticiones API, acciones y cargas de datos del mismo origen', async ()
   dispose();
   await browser.fetch('/api/customers');
   expect(begin).toHaveBeenCalledTimes(4);
+});
+
+it('conserva un transporte nuevo cuando se desmonta el observador de actividad', () => {
+  const fetcher = vi.fn<typeof fetch>();
+  const browser = Object.assign(new EventTarget(), {
+    fetch: fetcher,
+    location: new URL('https://portal.test'),
+  });
+  vi.stubGlobal('window', browser);
+  const stop = observeRequests(vi.fn<() => () => void>());
+  const replacement = vi.fn<typeof fetch>();
+  browser.fetch = replacement;
+  stop();
+  expect(browser.fetch).toBe(replacement);
 });

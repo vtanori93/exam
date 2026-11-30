@@ -23,8 +23,9 @@ export async function backendRequest(
   try {
     const config = privateConfiguration();
     const upstream = new URL(config.apiUrl);
-    upstream.pathname = path.split('?')[0] ?? '/';
-    upstream.search = path.includes('?') ? path.slice(path.indexOf('?')) : '';
+    const queryStart = path.indexOf('?');
+    upstream.pathname = queryStart === -1 ? path : path.slice(0, queryStart);
+    upstream.search = queryStart === -1 ? '' : path.slice(queryStart);
     const headers = new Headers(init.headers);
     if (token) headers.set('Authorization', `Bearer ${token}`);
     return await outgoingRequest(

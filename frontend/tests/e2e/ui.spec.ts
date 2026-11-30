@@ -230,19 +230,15 @@ test('cambia el idioma del portal sin recargar y recuerda la preferencia', async
   await language.click();
   const spanish = page.getByRole('option', { name: 'Español (MX)' });
   const english = page.getByRole('option', { name: 'English (MX)' });
-  const spanishFlag = await spanish.locator('img').getAttribute('src');
-  const englishFlag = await english.locator('img').getAttribute('src');
-  expect(spanishFlag).toBeTruthy();
-  expect(englishFlag).toBeTruthy();
-  expect(spanishFlag).not.toBe(englishFlag);
-  await expect(language.locator('img')).toHaveAttribute(
-    'src',
-    spanishFlag ?? '',
-  );
+  const spanishFlag = new URL('flags/mx.png', page.url()).href;
+  const englishFlag = new URL('flags/us.png', page.url()).href;
+  await expect(spanish.locator('img')).toHaveJSProperty('src', spanishFlag);
+  await expect(english.locator('img')).toHaveJSProperty('src', englishFlag);
+  await expect(language.locator('img')).toHaveJSProperty('src', spanishFlag);
   await english.click();
   await expect(
     page.getByRole('combobox', { name: 'Language' }).locator('img'),
-  ).toHaveAttribute('src', englishFlag ?? '');
+  ).toHaveJSProperty('src', englishFlag);
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   await expect(page.getByLabel('Username')).toHaveValue('borrador');
   await expect(page.locator('html')).toHaveAttribute('lang', 'en-MX');

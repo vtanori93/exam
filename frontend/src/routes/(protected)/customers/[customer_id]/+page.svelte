@@ -17,6 +17,7 @@
   import { submission } from '#lib/shared/submission.ts';
 
   const t = useTranslation();
+  const title = $derived($t('Panel de clientes'));
   const locale = useLocale();
 
   let { data, form }: PageProps = $props();
@@ -56,7 +57,7 @@
 </script>
 
 <svelte:head>
-  <title>{data.customer.name} | {$t('Panel de clientes')}</title>
+  <title>{`${data.customer.name} | ${title}`}</title>
 </svelte:head>
 <main class="shell workspace stack">
   <PageHeading title={data.customer.name}>

@@ -153,3 +153,36 @@ it('deja que SvelteKit maneje las excepciones de las páginas', async () => {
     handle({ event, resolve: () => Promise.reject(failure) }),
   ).rejects.toBe(failure);
 });
+
+it('redirige al origen IPv4 sin puerto y mantiene la ruta original', async () => {
+  const request = new Request('http://127.0.0.1/docs', {
+    headers: { Accept: 'text/html', Host: 'localhost' },
+  });
+  const response = await handle({
+    event: eventFor(request, '/docs'),
+    resolve: vi.fn(),
+  });
+  expect(response.headers.get('Location')).toBe('http://127.0.0.1/docs');
+});
+
+it('conserva la identidad aunque el token no tenga un vencimiento legible', async () => {
+  const event = eventFor(
+    new Request('https://portal.test/login'),
+    '/login',
+    'opaque-token',
+  );
+  const user = { id: 'identity', username: 'person@example.test' };
+  vi.spyOn(sessionPort, 'identify').mockResolvedValueOnce(user);
+  await handle({ event, resolve: () => Promise.resolve(new Response()) });
+  expect(event.locals.identity).toBe(user);
+  expect(event.locals.sessionExpiresAt).toBeUndefined();
+});
+
+it('mantiene anónima una visita inicial sin cookies de sesión', async () => {
+  const event = eventFor(new Request('https://portal.test/login'), '/login');
+  const check = vi.spyOn(sessionPort, 'identify');
+  await handle({ event, resolve: () => Promise.resolve(new Response()) });
+  expect(event.locals).toEqual({ identity: null });
+  expect(event.cookies.delete).not.toHaveBeenCalled();
+  expect(check).not.toHaveBeenCalled();
+});

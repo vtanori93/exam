@@ -2,6 +2,8 @@ import { publicApiHeaders } from '#lib/shared/api-error.ts';
 import { businessEnvelope, isRecord, oauthError } from '#lib/shared/problem.ts';
 import { problem } from './backend';
 
+const invalidResponse = 'La API devolvió una respuesta inválida.';
+
 const fallbackMessages: Record<number, string> = {
   400: 'Revisa la información de la solicitud.',
   401: 'Inicia sesión para continuar.',
@@ -13,7 +15,7 @@ const fallbackMessages: Record<number, string> = {
   422: 'Revisa los datos proporcionados.',
   429: 'Se alcanzó el límite de solicitudes.',
   500: 'Ocurrió un error interno.',
-  502: 'La API devolvió una respuesta inválida.',
+  502: invalidResponse,
   503: 'El servicio no está disponible.',
   504: 'El servicio tardó demasiado en responder.',
 };
@@ -51,7 +53,7 @@ export async function normalizeApiResponse(
           body.status === 'ok'
         : envelope?.success === true;
     if (valid) return Response.json(body, { status: response.status, headers });
-    return problem(502, fallbackMessages[502] ?? '', { oauth, headers });
+    return problem(502, invalidResponse, { oauth, headers });
   }
 
   if (oauth ? oauthError(body) : envelope?.success === false)

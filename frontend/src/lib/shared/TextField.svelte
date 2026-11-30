@@ -65,9 +65,10 @@
     aria-describedby={problem ? name + '-problem' : undefined}
   />
   <span class="leading"><MaterialIcon name={icon} /></span>
-  {#if type === 'password' && interactive}
+  {#if type === 'password'}
     <button
       type="button"
+      hidden={!interactive}
       aria-controls={name}
       aria-label={revealed
         ? $t('Ocultar contraseña')

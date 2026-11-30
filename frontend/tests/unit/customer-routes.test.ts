@@ -9,6 +9,8 @@ import {
   load as loadDetail,
 } from '../../src/routes/(protected)/customers/[customer_id]/+page.server';
 import { eventFor } from './fixtures/request-event';
+import * as transport from '../../src/lib/modules/customers/infrastructure/http';
+import { actionProblem } from '../../src/lib/server/action';
 
 const abortSignal: unknown = expect.any(AbortSignal);
 
@@ -193,6 +195,22 @@ it('distingue un recurso inexistente de un error de transporte', async () => {
   await expect(loadDirectory(list)).resolves.toMatchObject({
     customers: { status: 403 },
   });
+});
+
+it('distingue errores inesperados del directorio, el detalle y las acciones', async () => {
+  const diagnostic = new Error('Falla sintética inesperada');
+  vi.spyOn(transport, 'customerApi').mockImplementation(() => {
+    throw diagnostic;
+  });
+  await expect(loadDirectory(directory())).resolves.toEqual({
+    customers: {
+      value: { items: [], total: 0 },
+      status: 503,
+      retryUntil: undefined,
+    },
+  });
+  await expect(loadDetail(detail())).rejects.toBe(diagnostic);
+  expect(() => actionProblem(diagnostic, {}, directory())).toThrow(diagnostic);
 });
 
 it('recorta los datos de alta y conserva los campos rechazados por el servidor', async () => {

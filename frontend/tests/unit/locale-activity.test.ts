@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resolveLocale, translator } from '../../src/lib/shared/i18n/locale';
 import { createActivity } from '../../src/lib/shared/presentation/activity';
+import { saveLocale } from '../../src/lib/shared/i18n/context';
 
 afterEach(() => vi.useRealTimers());
 
@@ -21,6 +22,24 @@ describe('idioma del portal', () => {
     expect(translate('Mensaje nuevo Folio: ab-12')).toBe(
       'Mensaje nuevo Reference: ab-12',
     );
+    expect(translate('Iniciar sesión Folio: ab-12')).toBe(
+      'Sign in Reference: ab-12',
+    );
+    expect(translate('Sin referencia Folio: ')).toBe('Sin referencia');
+  });
+
+  it('aplica Secure a las preferencias guardadas bajo HTTPS', () => {
+    const document = { cookie: '' };
+    vi.stubGlobal('document', document);
+    vi.stubGlobal('location', new URL('https://portal.test'));
+    try {
+      saveLocale('en-MX');
+      expect(document.cookie).toBe(
+        'portal_locale=en-MX; Path=/; Max-Age=31536000; SameSite=Lax; Secure',
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 

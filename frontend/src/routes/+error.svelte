@@ -8,6 +8,7 @@
   import { page } from '$app/state';
 
   const t = useTranslation();
+  const title = $derived($t('Panel de clientes'));
 
   const dialogs = useDialogs();
   const home = resolve('/(protected)');
@@ -33,7 +34,7 @@
   });
 </script>
 
-<svelte:head><title>{$t('Panel de clientes')}</title></svelte:head>
+<svelte:head><title>{`${title}`}</title></svelte:head>
 <main class="shell login">
   <section class="panel stack" aria-label={$t('Panel de clientes')}>
     <div class="brand-mark" aria-hidden="true"></div>

@@ -11,8 +11,14 @@ function translate(locale: Locale, message: string): string {
   if (locale === 'es-MX') return message;
   const wait = /^Espera (\d+) s antes de volver a intentar\.$/.exec(message);
   if (wait) return `Wait ${wait[1]} seconds before trying again.`;
-  const [description, reference] = message.split(' Folio: ', 2);
-  const translated = english.get(description ?? '') ?? description ?? message;
+  const separator = ' Folio: ';
+  const referenceIndex = message.indexOf(separator);
+  if (referenceIndex === -1) return english.get(message) ?? message;
+  const description = message.slice(0, referenceIndex);
+  const [reference] = message
+    .slice(referenceIndex + separator.length)
+    .split(separator, 1);
+  const translated = english.get(description) ?? description;
   return reference ? `${translated} Reference: ${reference}` : translated;
 }
 

@@ -45,7 +45,9 @@ it('asocia el error con el campo y conserva la contraseña oculta en el HTML ini
   expect(body).toContain('aria-invalid="true"');
   expect(body).toContain('id="email-problem"');
   expect(body).toMatch(/id="password"[^>]*type="password"/);
-  expect(body).not.toContain('Mostrar contraseña');
+  expect(body).toMatch(
+    /<button[^>]*hidden[^>]*aria-label="Mostrar contraseña"/,
+  );
   expect(body).toMatch(/type="radio"[^>]*value="BLOCKED"[^>]*checked/);
   expect(body).toMatch(/<svg[^>]*aria-hidden="true"/);
 });

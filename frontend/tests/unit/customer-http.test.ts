@@ -137,3 +137,21 @@ it('codifica el identificador y envía origen y JSON al escribir', async () => {
     signal: abortSignal,
   });
 });
+
+it('propaga la cancelación de una lectura individual y omite origen cuando no se indicó', async () => {
+  const controller = new AbortController();
+  const fetcher = vi
+    .fn<typeof fetch>()
+    .mockImplementation(() => Promise.resolve(business(customer)));
+  const api = customerApi(fetcher, undefined, controller.signal);
+  await expect(api.get('one')).resolves.toEqual(customer);
+  const signal = fetcher.mock.calls[0]?.[1]?.signal;
+  controller.abort();
+  expect(signal?.aborted).toBe(true);
+  await expect(
+    api.create({ name: customer.name, email: customer.email }),
+  ).resolves.toEqual(customer);
+  expect(new Headers(fetcher.mock.calls[1]?.[1]?.headers).has('Origin')).toBe(
+    false,
+  );
+});

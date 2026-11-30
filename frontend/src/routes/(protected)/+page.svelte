@@ -31,10 +31,16 @@
   import { RequestProblem, retryMessage } from '#lib/shared/problem.ts';
 
   const t = useTranslation();
+  const title = $derived($t('Clientes | Panel de clientes'));
 
   let { data, form }: PageProps = $props();
   let query = $state('');
   let filter = $state('');
+  const emptyMessage = $derived(
+    filter || query.trim()
+      ? $t('No se encontraron coincidencias.')
+      : $t('Aún no hay clientes registrados.'),
+  );
   let pageNumber = $state(1);
   let pageSize: PageSize = $state(25);
   let listPending = $state(false);
@@ -207,7 +213,7 @@
   });
 </script>
 
-<svelte:head><title>{$t('Clientes | Panel de clientes')}</title></svelte:head>
+<svelte:head><title>{`${title}`}</title></svelte:head>
 <main class="shell workspace stack">
   <PageHeading
     title={$t('Clientes')}
@@ -258,13 +264,9 @@
           <p class="empty-state" role="status">
             {$t('Esta página ya no está disponible.')}
           </p>
-        {:else if filter || query.trim()}
-          <p class="empty-state" role="status">
-            {$t('No se encontraron coincidencias.')}
-          </p>
         {:else}
           <p class="empty-state" role="status">
-            {$t('Aún no hay clientes registrados.')}
+            {emptyMessage}
           </p>
         {/if}
       {/await}

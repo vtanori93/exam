@@ -7,17 +7,15 @@
   import { onMount } from 'svelte';
 
   const t = useTranslation();
+  const title = $derived($t('Documentación de la API'));
   let container: HTMLDivElement;
   const dialogs = useDialogs();
   let failed = $state(false);
 
   onMount(() => {
     let mounted = true;
-    Promise.all([
-      import('swagger-ui-dist/swagger-ui-bundle.js'),
-      import('swagger-ui-dist/swagger-ui.css'),
-    ])
-      .then(([{ default: SwaggerUI }]) => {
+    import('./swagger-ui-client')
+      .then(({ default: SwaggerUI }) => {
         if (mounted)
           SwaggerUI({
             domNode: container,
@@ -42,7 +40,7 @@
   });
 </script>
 
-<svelte:head><title>{$t('Documentación de la API')}</title></svelte:head>
+<svelte:head><title>{`${title}`}</title></svelte:head>
 <main class="shell workspace stack docs-page">
   <div><LanguageSwitch /></div>
   <a href={resolve('/(protected)')}>{$t('Volver al panel')}</a>

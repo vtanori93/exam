@@ -41,7 +41,7 @@ El [flujo Calidad](../.github/workflows/quality.yaml) aplica los mismos objetivo
 
 `make test` ejecuta las suites. `make coverage` mide ambos proyectos y exige 100 % como parte de `make quality`. Los objetivos `make test-backend-coverage` y `make test-frontend-coverage` muestran cada reporte por separado.
 
-Vitest combina en un solo reporte el renderizado y las rutas probadas en Node con las interacciones de Svelte ejercitadas en Chromium. La imagen de calidad instala Chromium. Las pruebas integrales de Playwright siguen verificando el portal con los servicios activos.
+Vitest combina en un solo reporte el renderizado y las rutas probadas en Node con las interacciones de Svelte ejercitadas en Chromium. La puerta exige 100 % de líneas, funciones, sentencias y ramas del frontend. La imagen de calidad instala Chromium. Las pruebas integrales de Playwright verifican el portal con los servicios activos.
 
 Pytest mide sentencias y ramas en el paquete `backend`, con sus pruebas unitarias y de integración. Vitest mide líneas, sentencias, funciones y ramas del código TypeScript y Svelte en `frontend/src`. Las declaraciones de tipos de TypeScript carecen de código ejecutable. Ambos reportes muestran los archivos y líneas pendientes.
 

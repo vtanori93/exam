@@ -12,6 +12,7 @@
   import { formatStatus } from '#lib/modules/customers/presentation/format.ts';
 
   const t = useTranslation();
+  const title = $derived($t('Catálogo de componentes'));
 
   const options = $derived(
     statuses.map((status) => ({
@@ -22,7 +23,7 @@
   let selected = $state('PENDING');
 </script>
 
-<svelte:head><title>{$t('Catálogo de componentes')}</title></svelte:head>
+<svelte:head><title>{`${title}`}</title></svelte:head>
 <main class="shell workspace stack">
   <PageHeading title={$t('Catálogo de componentes')} />
   <section class="panel stack">
@@ -48,7 +49,6 @@
     </div>
     <SelectField
       label={$t('Estado')}
-      placeholder={$t('Selecciona un estado')}
       value={selected}
       {options}
       onSelect={(value: string) => {

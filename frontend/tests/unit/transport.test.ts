@@ -69,3 +69,26 @@ it('cancela la espera de reintento sin iniciar otra lectura', async () => {
     vi.useRealTimers();
   }
 });
+
+it('normaliza una cancelación con motivo no estructurado y tolera un cuerpo bloqueado', async () => {
+  vi.useFakeTimers();
+  try {
+    const response = new Response('Temporal', { status: 503 });
+    const reader = response.body?.getReader();
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(response);
+    const controller = new AbortController();
+    const outcome = expect(
+      request(fetcher, '/api/customers', { signal: controller.signal }),
+    ).rejects.toMatchObject({
+      name: 'AbortError',
+      message: 'Solicitud cancelada.',
+    });
+    await vi.advanceTimersByTimeAsync(30);
+    controller.abort('filter changed');
+    await outcome;
+    expect(fetcher).toHaveBeenCalledOnce();
+    reader?.releaseLock();
+  } finally {
+    vi.useRealTimers();
+  }
+});

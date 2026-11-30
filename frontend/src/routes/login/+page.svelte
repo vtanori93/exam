@@ -11,6 +11,7 @@
   import type { PageProps } from './$types';
 
   const t = useTranslation();
+  const title = $derived($t('Iniciar sesión | Nexo Clientes'));
   let { form, data }: PageProps = $props();
   let pending = $state(false);
   const submit = submission({
@@ -23,7 +24,7 @@
   });
 </script>
 
-<svelte:head><title>{$t('Iniciar sesión | Nexo Clientes')}</title></svelte:head>
+<svelte:head><title>{`${title}`}</title></svelte:head>
 <div class="login-page">
   <header class="login-header">
     <div class="header-lockup">

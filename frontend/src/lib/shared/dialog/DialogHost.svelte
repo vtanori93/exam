@@ -52,6 +52,8 @@
 >
   {#if $dialogs}
     {@const request = $dialogs}
+    {@const accept =
+      request.kind === 'error' ? request.recovery : request.accept}
     <header>
       <span class:error={request.kind === 'error'} aria-hidden="true">
         {request.kind === 'confirmation'
@@ -75,18 +77,14 @@
             ? $t('Cancelar')
             : $t('Cerrar')}
       </button>
-      {#if request.kind !== 'error' || request.recovery}
+      {#if accept}
         <Button
           class={request.kind === 'confirmation' && request.destructive
             ? 'destructive'
             : ''}
           onclick={() => finish('accepted')}
         >
-          {$t(
-            request.kind === 'error'
-              ? (request.recovery ?? '')
-              : request.accept,
-          )}
+          {$t(accept)}
         </Button>
       {/if}
     </footer>

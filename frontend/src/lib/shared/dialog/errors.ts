@@ -6,7 +6,8 @@ export function errorDialog(
   failure: unknown,
   retry = false,
 ): DialogRequest {
-  const status = failure instanceof RequestProblem ? failure.status : 0;
+  const problem = failure instanceof RequestProblem ? failure : undefined;
+  const status = problem?.status ?? 0;
   const page = operation === 'page' || operation === 'customer-detail';
   const descriptions: Record<number, string> = {
     400:
@@ -31,11 +32,7 @@ export function errorDialog(
     415: 'El formato de la solicitud no está admitido.',
     409: 'La operación entra en conflicto con datos existentes. Revisa los campos señalados.',
     422: 'Corrige los campos señalados antes de volver a enviar.',
-    429: retryMessage(
-      failure instanceof RequestProblem
-        ? failure.problem.retryUntil
-        : undefined,
-    ),
+    429: retryMessage(problem?.problem.retryUntil),
     502: 'El servicio devolvió una respuesta inválida.',
     504: 'El servicio tardó demasiado en responder.',
   };
@@ -48,8 +45,7 @@ export function errorDialog(
         : retry
           ? 'No se pudo consultar el servicio. Puedes volver a intentarlo.'
           : 'No se pudo verificar el resultado. Consulta el estado antes de repetir la operación.');
-  const requestId =
-    failure instanceof RequestProblem ? failure.problem.requestId : undefined;
+  const requestId = problem?.problem.requestId;
   return {
     kind: 'error',
     key:

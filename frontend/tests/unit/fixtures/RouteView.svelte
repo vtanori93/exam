@@ -9,9 +9,24 @@
   import DetailPage from '../../../src/routes/(protected)/customers/[customer_id]/+page.svelte';
   import type { Locale } from '../../../src/lib/shared/i18n/locale';
   import type { View } from './route-view';
+  import { readable, type Readable } from 'svelte/store';
 
   const identity = { id: 'synthetic-id', username: 'test@example.com' };
-  let { view, locale = 'es-MX' }: { view: View; locale?: Locale } = $props();
+  let {
+    view: initial,
+    locale = 'es-MX',
+    updates = readable<View | null>(null),
+  }: {
+    view: View;
+    locale?: Locale;
+    updates?: Readable<View | null>;
+  } = $props();
+  const view = $derived($updates ?? initial);
+  const sessionRemainingMs = $derived(
+    view.name === 'customers' || view.name === 'detail'
+      ? view.props.data.sessionRemainingMs
+      : undefined,
+  );
 </script>
 
 <Layout data={{ locale }} params={{}}>
@@ -23,7 +38,7 @@
     <ErrorPage />
   {:else}
     <ProtectedLayout
-      data={{ identity, locale, sessionRemainingMs: undefined }}
+      data={{ identity, locale, sessionRemainingMs }}
       params={{}}
     >
       {#if view.name === 'customers'}
