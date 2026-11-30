@@ -1,0 +1,38 @@
+<script lang="ts">
+  import Layout from '../../../src/routes/+layout.svelte';
+  import ErrorPage from '../../../src/routes/+error.svelte';
+  import LoginPage from '../../../src/routes/login/+page.svelte';
+  import DocsPage from '../../../src/routes/docs/+page.svelte';
+  import ProtectedLayout from '../../../src/routes/(protected)/+layout.svelte';
+  import CustomersPage from '../../../src/routes/(protected)/+page.svelte';
+  import CatalogPage from '../../../src/routes/(protected)/components/+page.svelte';
+  import DetailPage from '../../../src/routes/(protected)/customers/[customer_id]/+page.svelte';
+  import type { Locale } from '../../../src/lib/shared/i18n/locale';
+  import type { View } from './route-view';
+
+  const identity = { id: 'synthetic-id', username: 'test@example.com' };
+  let { view, locale = 'es-MX' }: { view: View; locale?: Locale } = $props();
+</script>
+
+<Layout data={{ locale }} params={{}}>
+  {#if view.name === 'login'}
+    <LoginPage {...view.props} />
+  {:else if view.name === 'docs'}
+    <DocsPage />
+  {:else if view.name === 'error'}
+    <ErrorPage />
+  {:else}
+    <ProtectedLayout
+      data={{ identity, locale, sessionRemainingMs: undefined }}
+      params={{}}
+    >
+      {#if view.name === 'customers'}
+        <CustomersPage {...view.props} />
+      {:else if view.name === 'detail'}
+        <DetailPage {...view.props} />
+      {:else}
+        <CatalogPage />
+      {/if}
+    </ProtectedLayout>
+  {/if}
+</Layout>

@@ -109,3 +109,54 @@ it('rechaza éxitos incompletos y conserva los protocolos especiales', async () 
   const empty = new Response(null, { status: 204 });
   expect(await normalizeApiResponse('/api/telemetry', empty)).toBe(empty);
 });
+
+it.each([
+  { access_token: '', token_type: 'bearer', expires_in: 900 },
+  { access_token: 'synthetic-token', token_type: 'refresh', expires_in: 900 },
+  { access_token: 'synthetic-token', token_type: 'bearer', expires_in: '900' },
+  { access_token: 'synthetic-token', token_type: 'bearer', expires_in: 0.5 },
+  { access_token: 'synthetic-token', token_type: 'bearer', expires_in: 0 },
+])('rechaza tokens fuera del contrato OAuth2 (%j)', async (body) => {
+  const response = await normalizeApiResponse(
+    '/api/auth/token',
+    Response.json(body),
+  );
+  expect(response.status).toBe(502);
+  expect(await response.json()).toMatchObject({ error: 'invalid_upstream' });
+});
+
+it('preserva el token válido y la respuesta de negocio válida', async () => {
+  const token = {
+    access_token: 'synthetic-token',
+    token_type: 'bearer',
+    expires_in: 900,
+  };
+  const response = await normalizeApiResponse(
+    '/api/auth/token',
+    Response.json(token),
+  );
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual(token);
+  const body = { success: true, data: [], error: null, meta };
+  const list = await normalizeApiResponse(
+    '/api/customers',
+    Response.json(body),
+  );
+  expect(list.status).toBe(200);
+  expect(await list.json()).toEqual(body);
+  expect(list.headers.get('X-Request-Id')).toBe(meta.request_id);
+});
+
+it('preserva OpenAPI, redirecciones y reinicio de contenido', async () => {
+  const openapi = Response.json({ openapi: '3.1.0', paths: {} });
+  expect(await normalizeApiResponse('/api/openapi.json', openapi)).toBe(
+    openapi,
+  );
+  for (const response of [
+    new Response(null, { status: 205 }),
+    Response.redirect('https://portal.test/docs', 303),
+  ])
+    expect(await normalizeApiResponse('/api/customers', response)).toBe(
+      response,
+    );
+});

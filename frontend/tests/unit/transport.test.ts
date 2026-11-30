@@ -47,3 +47,25 @@ it('distingue los plazos vencidos de la cancelación del usuario', async () => {
   ).rejects.toBe(controller.signal.reason);
   expect(fetcher).toHaveBeenCalledTimes(3);
 });
+
+it('cancela la espera de reintento sin iniciar otra lectura', async () => {
+  vi.useFakeTimers();
+  try {
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(new Response(null, { status: 502 }));
+    const controller = new AbortController();
+    const failure = new DOMException('Synthetic cancel', 'AbortError');
+    const pending = request(fetcher, '/api/customers', {
+      signal: controller.signal,
+    });
+    const cancelled = expect(pending).rejects.toBe(failure);
+    await vi.advanceTimersByTimeAsync(30);
+    controller.abort(failure);
+    await cancelled;
+    await vi.runAllTimersAsync();
+    expect(fetcher).toHaveBeenCalledOnce();
+  } finally {
+    vi.useRealTimers();
+  }
+});

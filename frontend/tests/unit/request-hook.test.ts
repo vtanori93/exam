@@ -111,3 +111,45 @@ it('detecta la expiración marcada por la cookie y evita consultar sesión en ru
   });
   expect(identify).not.toHaveBeenCalled();
 });
+
+it('preserva las solicitudes HEAD sin intentar validar un cuerpo inexistente', async () => {
+  const url = 'https://portal.test/api/customers';
+  const event = eventFor(
+    new Request(url, { method: 'HEAD' }),
+    '/api/customers',
+  );
+  const response = await handle({
+    event,
+    resolve: () => Promise.resolve(new Response(null, { status: 200 })),
+  });
+  expect(response.status).toBe(200);
+  expect(response.body).toBeNull();
+  expect(response.headers.get('Cache-Control')).toBe('no-store');
+});
+
+it.each(['/api/auth/token', '/api/customers'] as const)(
+  'responde con un error seguro en la frontera de %s',
+  async (route) => {
+    const event = eventFor(new Request('https://portal.test' + route), route);
+    const response = await handle({
+      event,
+      resolve: () => Promise.reject(new Error('Synthetic private diagnostic')),
+    });
+    expect(response.status).toBe(500);
+    const body: unknown = await response.json();
+    expect(body).toMatchObject(
+      route === '/api/auth/token'
+        ? { error: 'internal_error' }
+        : { success: false, data: null },
+    );
+    expect(JSON.stringify(body)).not.toContain('Synthetic private diagnostic');
+  },
+);
+
+it('deja que SvelteKit maneje las excepciones de las páginas', async () => {
+  const failure = new Error('Synthetic page error');
+  const event = eventFor(new Request('https://portal.test/docs'), '/docs');
+  await expect(
+    handle({ event, resolve: () => Promise.reject(failure) }),
+  ).rejects.toBe(failure);
+});

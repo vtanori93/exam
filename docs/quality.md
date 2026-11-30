@@ -1,6 +1,6 @@
 # Calidad y aceptación
 
-Ejecuta `make up-observability`, crea una cuenta con `python3 scripts/create_user.py` y ejecuta `make quality`. Cada verificación propaga su código de salida. El flujo de GitHub Actions prepara un entorno con credenciales sintéticas y ejecuta los mismos comandos.
+Ejecuta `make up-observability`, crea la cuenta de soporte con `./scripts/create_user.py` y ejecuta `make quality`. El alta local usa el archivo privado `.support-password`. GitHub Actions prepara un entorno aislado y crea su propia cuenta con `--email` y `--password-file`. Cada verificación propaga su código de salida.
 
 [backend/tools](../backend/tools/) contiene los controles en Python de arquitectura y dependencias, la lista de Vulture y la prueba de arranque. [frontend/tools](../frontend/tools/) contiene las configuraciones de calidad del frontend y sus verificaciones de navegador, interfaz y observabilidad. [scripts/check_environment.py](../scripts/check_environment.py) comprueba el contrato de entorno compartido por Compose y ambos proyectos.
 
@@ -40,6 +40,8 @@ El [flujo Calidad](../.github/workflows/quality.yaml) aplica los mismos objetivo
 ## Cobertura de pruebas
 
 `make test` ejecuta las suites. `make coverage` mide ambos proyectos y exige 100 % como parte de `make quality`. Los objetivos `make test-backend-coverage` y `make test-frontend-coverage` muestran cada reporte por separado.
+
+Vitest combina en un solo reporte el renderizado y las rutas probadas en Node con las interacciones de Svelte ejercitadas en Chromium. La imagen de calidad instala Chromium. Las pruebas integrales de Playwright siguen verificando el portal con los servicios activos.
 
 Pytest mide sentencias y ramas en el paquete `backend`, con sus pruebas unitarias y de integración. Vitest mide líneas, sentencias, funciones y ramas del código TypeScript y Svelte en `frontend/src`. Las declaraciones de tipos de TypeScript carecen de código ejecutable. Ambos reportes muestran los archivos y líneas pendientes.
 
