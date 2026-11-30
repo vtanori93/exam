@@ -1,4 +1,5 @@
-"""Crea una cuenta con PostgreSQL y el backend activos."""
+#!/usr/bin/env python3
+"""Crea la cuenta de soporte por defecto con el backend activo."""
 
 from __future__ import annotations
 
@@ -14,14 +15,28 @@ from pathlib import Path
 
 from operate import compose
 
+SUPPORT_EMAIL = "support@support.mx"
+SUPPORT_PASSWORD_FILE = Path(__file__).resolve().parents[1] / ".support-password"
+
 
 def read_password(path: Path | None) -> str:
     if path is not None:
-        with os.fdopen(os.open(path, os.O_RDONLY | os.O_NONBLOCK)) as source:
+        try:
+            descriptor = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+        except FileNotFoundError:
+            raise ValueError(
+                f"Falta el archivo privado de contraseña {path}."
+            ) from None
+        with os.fdopen(descriptor, encoding="utf-8") as source:
             mode = os.fstat(source.fileno()).st_mode
             if not stat.S_ISREG(mode) or stat.S_IMODE(mode) not in {0o600, 0o400}:
                 raise ValueError("Usa un archivo de contraseña con permisos 600 o 400.")
-            return source.read().removesuffix("\n")
+            try:
+                return source.read().removesuffix("\n")
+            except UnicodeDecodeError:
+                raise ValueError(
+                    "El archivo de contraseña debe estar en UTF-8."
+                ) from None
 
     with warnings.catch_warnings():
         warnings.simplefilter("error", getpass.GetPassWarning)
@@ -49,7 +64,11 @@ def main() -> None:
     )
     args = parser.parse_args()
     username = args.email
-    if not sys.stdin.isatty() and (not username or args.password_file is None):
+    password_file = args.password_file
+    if not args.reset and username is None and password_file is None:
+        username = SUPPORT_EMAIL
+        password_file = SUPPORT_PASSWORD_FILE
+    if (not username or password_file is None) and not sys.stdin.isatty():
         raise ValueError("Sin terminal, indica --email y --password-file.")
     if not username:
         username = input(
@@ -58,7 +77,7 @@ def main() -> None:
             else "Correo electrónico: "
         )
     payload = json.dumps(
-        {"username": username, "password": read_password(args.password_file)}
+        {"username": username, "password": read_password(password_file)}
     )
     compose(
         "exec",

@@ -61,13 +61,15 @@ Necesitas Docker con Compose y BuildKit, Make y Python 3.9 o superior para los s
 make up
 ```
 
-El portal arranca y aplica las migraciones sin solicitar credenciales de usuario. Una vez disponible, crea una cuenta desde una terminal.
+El portal arranca y aplica las migraciones sin solicitar credenciales de usuario. Una vez disponible, crea la cuenta de soporte ejecutando el script directamente.
 
 ```sh
-python3 scripts/create_user.py
+./scripts/create_user.py
 ```
 
-El script solicita un correo electrónico válido de hasta 64 caracteres y una contraseña oculta con confirmación. La contraseña debe tener de 8 a 128 caracteres e incluir al menos una mayúscula, una minúscula, un número y un carácter especial. El portal usa el correo como usuario de acceso, guarda el hash Argon2id en PostgreSQL y rechaza correos duplicados. En una instalación nueva puedes abrir el portal tras el arranque e iniciar sesión después de crear la cuenta.
+El comando sin argumentos crea `support@support.mx` con la contraseña de `.support-password`, un archivo privado de una sola línea en la raíz del repositorio. Usa permisos `600` o `400`. Git ignora ese archivo. La ejecución no requiere `sudo` ni solicita datos. Si falta el archivo, el comando indica su ruta y termina.
+
+Para dar de alta otra cuenta, ejecuta `./scripts/create_user.py --email usuario@example.com`. En una terminal, el script pide la contraseña de forma oculta y solicita confirmación. El correo debe ser válido y tener hasta 64 caracteres. La contraseña debe tener de 8 a 128 caracteres e incluir al menos una mayúscula, una minúscula, un número y un carácter especial. El portal usa el correo como usuario de acceso, guarda el hash Argon2id en PostgreSQL y rechaza correos duplicados.
 
 | Acceso local | URL |
 | --- | --- |
@@ -83,7 +85,7 @@ Ejecuta `make reset-password` para cambiar la contraseña de una cuenta existent
 Proporciona un archivo regular externo al repositorio con una sola línea y permisos `600` o `400`. El script envía las credenciales por entrada estándar al backend.
 
 ```sh
-python3 scripts/create_user.py --email usuario@example.com --password-file /ruta/privada/password
+./scripts/create_user.py --email usuario@example.com --password-file /ruta/privada/password
 ```
 
 Agrega `--reset` al comando si necesitas actualizar una cuenta existente en modo no interactivo. Para cuentas anteriores registradas con nombre de usuario, usa `--reset --username` con ese identificador.
