@@ -24,9 +24,10 @@ El [flujo Calidad](../.github/workflows/quality.yaml) aplica los mismos objetivo
 | --- | --- |
 | `feature/*` | El push ejecuta calidad. El pull request de integración normalmente apunta a `develop`. |
 | `develop` | El push y los pull requests de integración ejecutan calidad. |
-| `release/*` | Los pushes y pull requests de preparación ejecutan calidad. Integra la entrega en `main` y sincroniza `develop`. |
-| `hotfix/*` | Los pushes y pull requests de corrección ejecutan calidad. Integra la corrección en `main` y sincroniza `develop`. |
-| `main` | El push, los pull requests y la cola de fusión ejecutan calidad. |
+| `release/*` | Los pushes y pull requests de preparación ejecutan calidad. Integra la entrega en `master` y sincroniza `develop`. |
+| `hotfix/*` | Los pushes y pull requests de corrección ejecutan calidad. Integra la corrección en `master` y sincroniza `develop`. |
+| `master` | Destino final de integración. El push, los pull requests y la cola de fusión ejecutan calidad. |
+| `main` | Ejecuta calidad para las ramas existentes durante la transición. |
 
 [Las reglas de publicación](../AGENTS.md#gitflow-commits-y-publicación-obligatorios) exigen aprobar la puerta local antes del push, aprobar Actions en la rama antes de abrir el PR y aprobar los checks del PR antes de fusionar. Configura `quality` como check obligatorio en las reglas de protección de las ramas de integración. GitHub permite lanzar el flujo manualmente desde **Actions**. [Eventos de GitHub Actions](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows)
 

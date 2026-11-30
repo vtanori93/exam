@@ -2,12 +2,12 @@ name: Calidad
 
 on:
   push:
-    branches: [main, develop, 'feature/**', 'release/**', 'hotfix/**']
+    branches: [master, main, develop, 'feature/**', 'release/**', 'hotfix/**']
   pull_request:
-    branches: [main, develop, 'release/**', 'hotfix/**']
+    branches: [master, main, develop, 'release/**', 'hotfix/**']
   merge_group:
     types: [checks_requested]
-    branches: [main, develop, 'release/**', 'hotfix/**']
+    branches: [master, main, develop, 'release/**', 'hotfix/**']
   workflow_dispatch:
 
 permissions:
