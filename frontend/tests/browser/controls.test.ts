@@ -3,12 +3,27 @@ import { page, userEvent } from 'vitest/browser';
 import { afterEach, expect, it, vi } from 'vitest';
 import Controls from './fixtures/Controls.svelte';
 import SelectField from '../../src/lib/shared/presentation/SelectField.svelte';
+import PagerExample from '../unit/fixtures/PagerExample.svelte';
 
 let view: ReturnType<typeof Controls> | undefined;
 afterEach(async () => {
   if (view) await unmount(view);
   view = undefined;
   vi.restoreAllMocks();
+});
+
+it('mantiene deshabilitada la navegación del paginador cuando recibe un total vacío', async () => {
+  view = mount(PagerExample, {
+    target: document.body,
+    props: { page: 1, total: 0, count: 0 },
+  });
+  await expect
+    .element(page.getByRole('button', { name: 'Anterior' }))
+    .toBeDisabled();
+  await expect
+    .element(page.getByRole('button', { name: 'Siguiente' }))
+    .toBeDisabled();
+  expect(page.getByText('Página 1 de 0').elements()).toHaveLength(0);
 });
 
 it('preserva la selección nativa al montar y ajusta la lista al espacio disponible', async () => {

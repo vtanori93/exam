@@ -138,7 +138,10 @@ export function submission(
       } finally {
         if (options.clearPassword) {
           const password = formElement.elements.namedItem('password');
-          if (password instanceof HTMLInputElement) password.value = '';
+          if (password instanceof HTMLInputElement) {
+            password.value = '';
+            password.dispatchEvent(new Event('input', { bubbles: true }));
+          }
         }
         sending = false;
         options.setPending(false);

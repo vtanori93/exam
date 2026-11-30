@@ -97,6 +97,13 @@ test('zoom real de navegador al 400 % mantiene el acceso y el directorio', async
         page.getByRole('heading', { name: 'Clientes', exact: true }),
       ).toBeVisible();
       await verifyReflow();
+      const created = await page.request.post('/api/customers', {
+        headers: { Origin: new URL(page.url()).origin },
+        data: { name: 'Cliente de zoom', email: 'zoom-customer@example.com' },
+      });
+      expect(created.status()).toBe(201);
+      await page.reload();
+      await verifyReflow();
       await page.getByRole('combobox', { name: 'Estado' }).click();
       await expect(page.getByRole('listbox')).toBeVisible();
       await page.keyboard.press('Escape');

@@ -46,10 +46,10 @@
   }
   @keyframes activity-color {
     from {
-      filter: saturate(1.3);
+      filter: brightness(0.82);
     }
     to {
-      filter: hue-rotate(55deg) saturate(1.6) brightness(1.2);
+      filter: brightness(1.18);
     }
   }
   @media (prefers-reduced-motion: reduce) {

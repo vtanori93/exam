@@ -14,7 +14,7 @@
   import { listCustomers } from '#lib/modules/customers/application/queries.ts';
   import { customerApi } from '#lib/modules/customers/infrastructure/http.ts';
   import { useDialogs } from '#lib/shared/dialog/controller.ts';
-  import { errorDialog, feedbackDialog } from '#lib/shared/dialog/errors.ts';
+  import { errorDialog } from '#lib/shared/dialog/errors.ts';
   import {
     isStatus,
     pageSizes,
@@ -41,10 +41,17 @@
     size: PageSize;
     value: CustomerPage;
     status: number;
+    filtered: boolean;
   } | null>(null);
   const pager = $derived(
-    pagerResult ?? { ...data.customers, page: 1, size: 25 as const },
+    pagerResult ?? {
+      ...data.customers,
+      page: 1,
+      size: 25 as const,
+      filtered: false,
+    },
   );
+  const hasRows = $derived(!pager.status && pager.value.items.length > 0);
   const dialogs = useDialogs();
   let listing = $state<Promise<{ value: CustomerPage; status: number }> | null>(
     null,
@@ -95,32 +102,22 @@
     const started = window.performance.now();
     const page = pageNumber;
     const size = pageSize;
+    const search = query.trim();
+    const status = isStatus(filter) ? filter : undefined;
     if (!background) listPending = true;
     const result = listCustomers(
       customerApi(fetch, undefined, controller.signal),
       {
-        status: isStatus(filter) ? filter : undefined,
-        search: query.trim(),
+        status,
+        search,
         page,
         pageSize: size,
       },
     )
       .then(
         (value) => {
-          if (!background && version === requestVersion) {
+          if (!background && version === requestVersion)
             reportTask('customer-list', true, started);
-            if (!value.items.length)
-              void dialogs.open(
-                feedbackDialog(
-                  'info',
-                  value.total
-                    ? 'Esta página ya no está disponible.'
-                    : 'No se encontraron coincidencias.',
-                  [],
-                  'Directorio',
-                ),
-              );
-          }
           return { value, status: 0 };
         },
         (failure: unknown) => {
@@ -150,7 +147,12 @@
       )
       .then((response) => {
         if (version === requestVersion && (!background || !response.status))
-          pagerResult = { ...response, page, size };
+          pagerResult = {
+            ...response,
+            page,
+            size,
+            filtered: Boolean(status || search),
+          };
         return response;
       })
       .finally(() => {
@@ -173,6 +175,18 @@
       pageNumber = 1;
       loadList();
     }, 250);
+  }
+
+  function firstPage() {
+    pageNumber = 1;
+    loadList();
+  }
+
+  function clearFilters() {
+    window.clearTimeout(searchTimer);
+    query = '';
+    filter = '';
+    firstPage();
   }
 
   onMount(() => {
@@ -222,32 +236,32 @@
   </PageHeading>
   <section class="panel stack" aria-labelledby="directory">
     <h2 id="directory">{$t('Directorio')}</h2>
-    <div class="toolbar">
-      <div class="field">
-        <TextField
-          name="customerSearch"
-          icon="search"
-          label={$t('Buscar')}
-          type="search"
-          bind:value={query}
-          maxlength={254}
-          oninput={search}
-          required={false}
-          placeholder={$t('Nombre o correo')}
+    {#if hasRows}<div class="toolbar">
+        <div class="field">
+          <TextField
+            name="customerSearch"
+            icon="search"
+            label={$t('Buscar')}
+            type="search"
+            bind:value={query}
+            maxlength={254}
+            oninput={search}
+            required={false}
+            placeholder={$t('Nombre o correo')}
+          />
+        </div>
+        <SelectField
+          label={$t('Estado')}
+          placeholder={$t('Todos los estados')}
+          value={filter}
+          options={filters}
+          onSelect={(value: string) => {
+            filter = value;
+            pageNumber = 1;
+            loadList();
+          }}
         />
-      </div>
-      <SelectField
-        label={$t('Estado')}
-        placeholder={$t('Todos los estados')}
-        value={filter}
-        options={filters}
-        onSelect={(value: string) => {
-          filter = value;
-          pageNumber = 1;
-          loadList();
-        }}
-      />
-    </div>
+      </div>{/if}
     {#await listing ?? data.customers}
       <LoadingState message={$t('Cargando clientes…')} />
     {:then result}
@@ -257,9 +271,30 @@
         </Button>
       {:else if result.value.items.length}
         <CustomerTable customers={result.value.items} />
+      {:else}
+        <p class="muted" role="status">
+          {$t(
+            result.value.total
+              ? 'Esta página ya no está disponible.'
+              : pager.filtered
+                ? 'No se encontraron coincidencias.'
+                : 'No hay clientes para mostrar.',
+          )}
+        </p>
+        {#if result.value.total || pager.filtered}
+          <Button
+            variant="secondary"
+            type="button"
+            onclick={result.value.total ? firstPage : clearFilters}
+          >
+            {$t(
+              result.value.total ? 'Ir a la primera página' : 'Limpiar filtros',
+            )}
+          </Button>
+        {/if}
       {/if}
     {/await}
-    {#if !pager.status}
+    {#if hasRows}
       <Paginator
         page={pager.page}
         size={pager.size}

@@ -88,13 +88,13 @@ it.each([
     status: 0,
     items: [],
     total: 0,
-    message: 'Mostrando 0 de 0 clientes',
+    message: 'No hay clientes para mostrar.',
   },
   {
     status: 0,
     items: [],
     total: 37,
-    message: 'Mostrando 0 de 37 clientes',
+    message: 'Esta página ya no está disponible.',
   },
   { status: 503, items: [], total: 0, message: 'Reintentar consulta' },
 ])(

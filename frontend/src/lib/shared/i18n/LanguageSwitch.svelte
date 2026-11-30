@@ -12,8 +12,20 @@
   const locale = useLocale();
   const target = $derived<Locale>($locale === 'es-MX' ? 'en-MX' : 'es-MX');
   const options = [
-    { value: 'es-MX', text: 'Español (MX)', flag: asset('flags/mx.png') },
-    { value: 'en-MX', text: 'English (MX)', flag: asset('flags/us.png') },
+    {
+      value: 'es-MX',
+      text: 'Español (MX)',
+      shortText: 'ES',
+      lang: 'es-MX',
+      flag: asset('flags/mx.png'),
+    },
+    {
+      value: 'en-MX',
+      text: 'English (MX)',
+      shortText: 'EN',
+      lang: 'en-MX',
+      flag: asset('flags/us.png'),
+    },
   ];
 
   function change(value: string) {

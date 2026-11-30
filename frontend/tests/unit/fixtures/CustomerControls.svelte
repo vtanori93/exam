@@ -39,6 +39,7 @@
     name="status"
     label="Estado"
     value="BLOCKED"
+    onSelect={() => {}}
     options={[
       { value: 'ACTIVE', text: 'Activo' },
       { value: 'BLOCKED', text: 'Bloqueado' },

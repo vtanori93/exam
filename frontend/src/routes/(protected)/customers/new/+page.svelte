@@ -5,6 +5,10 @@
   import FormMessage from '#lib/shared/FormMessage.svelte';
   import TextField from '#lib/shared/TextField.svelte';
   import { submission } from '#lib/shared/submission.ts';
+  import {
+    emailPattern,
+    formAvailability,
+  } from '#lib/shared/presentation/form-validation.ts';
   import { enhance } from '$app/forms';
   import { resolve } from '$app/paths';
   import type { PageProps } from './$types';
@@ -14,6 +18,7 @@
   const title = $derived($t('Nuevo cliente'));
   const appTitle = $derived($t('Panel de clientes'));
   let pending = $state(false);
+  let valid = $state(true);
   const submit = submission({
     operation: 'create-customer',
     retryUntil: () => form?.retryUntil,
@@ -32,7 +37,15 @@
     {/snippet}
   </PageHeading>
   <div class="panel">
-    <form class="stack" method="POST" novalidate use:enhance={submit}>
+    <form
+      class="stack"
+      method="POST"
+      novalidate
+      use:enhance={submit}
+      use:formAvailability={(ready) => {
+        valid = ready;
+      }}
+    >
       <FormMessage
         message={form?.message}
         success={form?.success}
@@ -47,6 +60,7 @@
           placeholder={$t('Ej. Ana Pérez')}
           value={form?.name}
           maxlength={120}
+          pattern={String.raw`.*\S.*`}
           problem={form?.errors?.find((item) => item.field === 'name')?.message}
         />
       </div>
@@ -59,11 +73,12 @@
           type="email"
           value={form?.email}
           maxlength={254}
+          pattern={emailPattern}
           problem={form?.errors?.find((item) => item.field === 'email')
             ?.message}
         />
       </div>
-      <Button {pending}>
+      <Button {pending} disabled={!valid}>
         {pending ? $t('Registrando…') : $t('Registrar cliente')}
       </Button>
     </form>

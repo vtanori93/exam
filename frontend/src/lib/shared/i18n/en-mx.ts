@@ -1,5 +1,16 @@
 export const english = new Map<string, string>(
   Object.entries({
+    'No hay clientes para mostrar.': 'There are no customers to display.',
+    'Ir a la primera página': 'Go to the first page',
+    'Limpiar filtros': 'Clear filters',
+    'Prueba los controles del portal sin guardar datos.':
+      'Try the portal controls without saving data.',
+    'Formulario de prueba': 'Test form',
+    'Estado con botones de opción': 'Status with radio buttons',
+    'Probar envío': 'Test submission',
+    Restablecer: 'Reset',
+    'Estados y avisos': 'Statuses and notices',
+    'La prueba terminó correctamente.': 'The test completed successfully.',
     'Operación completada': 'Operation complete',
     Aviso: 'Notice',
     'Sesión vencida': 'Session expired',

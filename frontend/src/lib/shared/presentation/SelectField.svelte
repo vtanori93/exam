@@ -16,7 +16,12 @@
     label: string;
     placeholder?: string;
     value: string;
-    options: { value: string; text: string }[];
+    options: {
+      value: string;
+      text: string;
+      shortText?: string;
+      lang?: string;
+    }[];
     onSelect: (value: string) => void;
     disabled?: boolean;
     variant?: 'default' | 'compact';
@@ -133,6 +138,7 @@
     bind:this={trigger}
     role="combobox"
     aria-labelledby={id + '-label'}
+    aria-describedby={id + '-value'}
     aria-expanded={open}
     aria-controls={id + '-list'}
     aria-activedescendant={open ? id + '-option-' + cursor : undefined}
@@ -144,9 +150,15 @@
     onkeydown={handleKey}
   >
     {#if selected}{@render leading?.(selected.value)}{/if}
-    <span class="selected-value" class:placeholder={!hasSelection}>
+    <span
+      id={id + '-value'}
+      class="selected-value"
+      class:placeholder={!hasSelection}
+      lang={selected?.lang}
+    >
       {hasSelection ? selected?.text : fallback}
     </span>
+    <span class="short-value" aria-hidden="true">{selected?.shortText}</span>
     <span class="chevron"><MaterialIcon name="keyboard_arrow_down" /></span>
   </button>
   <ul
@@ -171,7 +183,7 @@
         onkeydown={handleKey}
       >
         {@render leading?.(item.value)}
-        <span>{item.text}</span>
+        <span lang={item.lang}>{item.text}</span>
         {#if value === item.value}<span
             class="selection-mark"
             aria-hidden="true"
@@ -234,7 +246,7 @@
   }
   .dark :is(.select-trigger, .native-select) {
     inline-size: min(252px, 48vw);
-    min-block-size: 2.25rem;
+    min-block-size: var(--control);
     font-size: var(--text-small);
   }
   .dark .selected-value {
@@ -250,10 +262,14 @@
   .dark .selection-mark {
     margin-inline-start: auto;
   }
+  .short-value {
+    display: none;
+  }
   @media (max-width: 520px) {
     .dark .select-trigger {
-      inline-size: 72px;
+      inline-size: 6rem;
       min-inline-size: 0;
+      padding-inline: var(--space-2);
     }
     .dark .selected-value {
       position: absolute;
@@ -261,6 +277,9 @@
       block-size: 1px;
       overflow: hidden;
       clip-path: inset(50%);
+    }
+    .dark .short-value {
+      display: block;
     }
     .dark ul {
       min-inline-size: 12rem;

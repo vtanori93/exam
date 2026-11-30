@@ -220,7 +220,9 @@ test('responsive matrix keeps portal routes and selection inside the viewport', 
       await expect(page).toHaveURL(/\/edit$/);
       await expect(page.getByRole('main')).toHaveCSS('padding', '24px');
       await noOverflow(page);
-      await page.getByRole('radio', { name: 'Activo' }).check();
+      await page
+        .getByRole('radio', { name: width === 768 ? 'Bloqueado' : 'Activo' })
+        .check();
       await page.getByRole('button', { name: 'Guardar estado' }).click();
       await page.getByRole('button', { name: 'Confirmar cambio' }).click();
       const saved = page.getByRole('dialog', { name: 'Operación completada' });
@@ -300,13 +302,17 @@ test('accessibility checks labels, keyboard and contrast', async ({
 test('cambia el idioma del portal sin recargar y recuerda la preferencia', async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/login');
   await page.getByRole('button', { name: 'Mostrar contraseña' }).waitFor();
   await page.getByLabel('Usuario').fill('borrador');
   let navigations = 0;
   page.on('framenavigated', () => navigations++);
   const language = page.getByRole('combobox', { name: 'Idioma' });
+  await expect(language).toContainText('ES');
+  await expect(language).toHaveCSS('min-block-size', '48px');
   await language.click();
+  await noOverflow(page);
   const spanish = page.getByRole('option', { name: 'Español (MX)' });
   const english = page.getByRole('option', { name: 'English (MX)' });
   const spanishFlag = new URL('flags/mx.png', page.url()).href;
@@ -318,6 +324,10 @@ test('cambia el idioma del portal sin recargar y recuerda la preferencia', async
   await expect(
     page.getByRole('combobox', { name: 'Language' }).locator('img'),
   ).toHaveJSProperty('src', englishFlag);
+  await expect(page.getByRole('combobox', { name: 'Language' })).toContainText(
+    'EN',
+  );
+  await expect(page.getByRole('combobox', { name: 'Language' })).toBeFocused();
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   await expect(page.getByLabel('Username')).toHaveValue('borrador');
   await expect(page.locator('html')).toHaveAttribute('lang', 'en-MX');
@@ -508,6 +518,15 @@ test('los botones dan retroalimentación al mantenerlos pulsados', async ({
   await expect(
     page.getByRole('button', { name: 'Mostrar contraseña' }),
   ).toBeVisible();
+  const primary = page.getByRole('button', { name: 'Ingresar' });
+  await expect(primary).toBeDisabled();
+  await page.getByLabel('Usuario').fill('   ');
+  await page
+    .getByLabel('Contraseña', { exact: true })
+    .fill('synthetic-password');
+  await expect(primary).toBeDisabled();
+  await page.getByLabel('Usuario').fill('synthetic@example.com');
+  await expect(primary).toBeEnabled();
   for (const name of ['Ingresar', 'Mostrar contraseña']) {
     const control = page.getByRole('button', { name, exact: true });
     await control.hover();
@@ -521,7 +540,6 @@ test('los botones dan retroalimentación al mantenerlos pulsados', async ({
     }
     await expect(control).toHaveCSS('transform', 'none');
   }
-  const primary = page.getByRole('button', { name: 'Ingresar' });
   await primary.dispatchEvent('pointerdown', {
     pointerType: 'touch',
     pointerId: 10,
@@ -570,6 +588,7 @@ test('mantiene un indicador mientras haya solicitudes pendientes', async ({
     await expect(page.locator('.page-content')).toHaveAttribute('inert', '');
     const icon = indicator.locator('img');
     await expect(icon).toHaveCSS('animation-name', /activity-color/);
+    await expect(icon).toHaveCSS('filter', /^brightness\(/);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await expect(icon).toHaveCSS('animation-name', 'none');
     for (const width of [320, 1440]) {
@@ -606,6 +625,10 @@ test('mantiene el diálogo activo arriba de la actividad de la página', async (
 }) => {
   await page.goto('/login');
   await page.getByRole('button', { name: 'Mostrar contraseña' }).waitFor();
+  await page.getByLabel('Usuario').fill('invalid-dialog@example.test');
+  await page
+    .getByLabel('Contraseña', { exact: true })
+    .fill('synthetic-password');
   await page.getByRole('button', { name: 'Ingresar' }).click();
   const dialog = page.getByRole('alertdialog');
   const close = dialog.getByRole('button', { name: 'Cerrar' });

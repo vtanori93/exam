@@ -8,12 +8,14 @@
   import TextField from '#lib/shared/TextField.svelte';
   import FormMessage from '#lib/shared/FormMessage.svelte';
   import { submission } from '#lib/shared/submission.ts';
+  import { formAvailability } from '#lib/shared/presentation/form-validation.ts';
   import type { PageProps } from './$types';
 
   const t = useTranslation();
   const title = $derived($t('Iniciar sesión | Nexo Clientes'));
   let { form, data }: PageProps = $props();
   let pending = $state(false);
+  let valid = $state(true);
   const submit = submission({
     operation: 'login',
     setPending: (value) => {
@@ -43,7 +45,15 @@
         <span class="brand-mark card-mark" aria-hidden="true"></span>
         <h1>{$t('Iniciar sesión')}</h1>
       </div>
-      <form class="stack" method="POST" novalidate use:enhance={submit}>
+      <form
+        class="stack"
+        method="POST"
+        novalidate
+        use:enhance={submit}
+        use:formAvailability={(ready) => {
+          valid = ready;
+        }}
+      >
         {#if data.sessionExpired && !form?.message}
           <FormMessage
             info
@@ -61,6 +71,7 @@
             placeholder={$t('Tu nombre de usuario')}
             value={form?.username}
             maxlength={64}
+            pattern={String.raw`.*\S.*`}
             autocomplete="username"
             focusOnMount
           />
@@ -76,7 +87,7 @@
             autocomplete="current-password"
           />
         </div>
-        <Button {pending} class="sign-in">
+        <Button {pending} disabled={!valid} class="sign-in">
           {pending ? $t('Ingresando…') : $t('Ingresar')}
         </Button>
         <div class="separator" aria-hidden="true">{$t('o')}</div>

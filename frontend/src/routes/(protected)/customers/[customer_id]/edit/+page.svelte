@@ -6,36 +6,35 @@
   import { resolve } from '$app/paths';
   import { enhance } from '$app/forms';
   import type { PageProps } from './$types';
-  import { statuses } from '#lib/modules/customers/domain/customer.ts';
+  import {
+    statuses,
+    type Status,
+  } from '#lib/modules/customers/domain/customer.ts';
   import { formatStatus } from '#lib/modules/customers/presentation/format.ts';
   import FormMessage from '#lib/shared/FormMessage.svelte';
   import { guardChanges } from '#lib/shared/dialog/navigation.ts';
   import { submission } from '#lib/shared/submission.ts';
+  import { onMount } from 'svelte';
 
   const t = useTranslation();
   const title = $derived($t('Editar estado'));
 
   let { data, form, params }: PageProps = $props();
   let pending = $state(false);
-  let draftStatus = $state<string | undefined>();
+  let draftStatus = $state<Status>();
+  let enhanced = $state(false);
+  const changed = $derived(
+    draftStatus !== undefined && draftStatus !== data.customer.status,
+  );
+  onMount(() => {
+    enhanced = true;
+  });
   guardChanges(
-    () =>
-      !pending &&
-      draftStatus !== undefined &&
-      draftStatus !== data.customer.status,
+    () => !pending && changed,
     () => {
       draftStatus = undefined;
     },
   );
-  function trackStatus(event: Event) {
-    if (
-      event.target instanceof HTMLInputElement &&
-      event.target.name === 'status'
-    ) {
-      draftStatus = event.target.value;
-    }
-  }
-
   const submit = submission({
     operation: 'change-status',
     retryUntil: () => form?.retryUntil,
@@ -67,13 +66,7 @@
     {/snippet}
   </PageHeading>
   <div class="panel">
-    <form
-      class="stack"
-      method="POST"
-      novalidate
-      use:enhance={submit}
-      onchange={trackStatus}
-    >
+    <form class="stack" method="POST" novalidate use:enhance={submit}>
       <FormMessage
         message={form?.message}
         success={form?.success}
@@ -84,6 +77,9 @@
         name="status"
         label={$t('Nuevo estado')}
         value={draftStatus ?? data.customer.status}
+        onSelect={(value: Status) => {
+          draftStatus = value;
+        }}
         options={statuses.map((status) => ({
           value: status,
           text: $t(formatStatus(status)),
@@ -91,11 +87,11 @@
       />
       <noscript>
         <label>
-          <input type="checkbox" name="confirmed" value="true" />
+          <input type="checkbox" name="confirmed" value="true" required />
           {$t('Confirmo el nuevo estado')}
         </label>
       </noscript>
-      <Button {pending}>
+      <Button {pending} disabled={enhanced && !changed}>
         {pending ? $t('Guardando…') : $t('Guardar estado')}
       </Button>
     </form>

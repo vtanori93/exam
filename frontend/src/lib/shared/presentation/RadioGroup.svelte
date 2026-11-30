@@ -1,14 +1,16 @@
-<script lang="ts">
+<script lang="ts" generics="Value extends string">
   let {
     name,
     label,
     value,
     options,
+    onSelect,
   }: {
     name: string;
     label: string;
-    value: string;
-    options: { value: string; text: string }[];
+    value: Value;
+    options: { value: Value; text: string }[];
+    onSelect: (value: Value) => void;
   } = $props();
 </script>
 
@@ -21,6 +23,7 @@
         {name}
         value={item.value}
         checked={value === item.value}
+        onchange={() => onSelect(item.value)}
       />
       <span>{item.text}</span>
     </label>

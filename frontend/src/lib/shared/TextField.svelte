@@ -17,6 +17,7 @@
     value = $bindable(''),
     type = 'text',
     maxlength,
+    pattern,
     autocomplete,
     problem,
   }: {
@@ -30,6 +31,7 @@
     value?: string | undefined;
     type?: string;
     maxlength: number;
+    pattern?: string;
     autocomplete?: 'username' | 'current-password';
     problem?: string | undefined;
   } = $props();
@@ -58,6 +60,7 @@
     type={type === 'password' && revealed ? 'text' : type}
     bind:value
     {maxlength}
+    {pattern}
     {autocomplete}
     {required}
     {oninput}
@@ -100,6 +103,17 @@
   .control input {
     padding-inline-start: 44px;
     font-size: 1rem;
+  }
+  .control input:autofill {
+    animation: form-autofill 1ms;
+  }
+  @keyframes form-autofill {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 1;
+    }
   }
   .leading {
     position: absolute;

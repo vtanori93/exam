@@ -208,11 +208,14 @@ test('uses a private session and manages clients on a phone', async ({
   expect(
     await page.evaluate(() => [localStorage.length, sessionStorage.length]),
   ).toEqual([0, 0]);
-  await expect(page.getByText('Mostrando 0 de 0 clientes')).toBeVisible();
-  await expect(page.getByPlaceholder('Nombre o correo')).toBeVisible();
-  await expect(page.getByRole('combobox', { name: 'Estado' })).toContainText(
-    'Todos los estados',
+  await expect(page.getByRole('status')).toHaveText(
+    'No hay clientes para mostrar.',
   );
+  await expect(page.getByRole('table')).toHaveCount(0);
+  await expect(page.getByPlaceholder('Nombre o correo')).toHaveCount(0);
+  await expect(
+    page.getByRole('navigation', { name: 'Paginación' }),
+  ).toHaveCount(0);
   await expect(page.getByLabel('Nombre', { exact: true })).toHaveCount(0);
   await page.getByRole('link', { name: 'Nuevo cliente' }).click();
   await expect(page).toHaveURL(/\/customers\/new$/);
@@ -226,16 +229,26 @@ test('uses a private session and manages clients on a phone', async ({
       .getByLabel('Nombre', { exact: true })
       .evaluate((field: HTMLInputElement) => field.validity.valueMissing),
   ).toBe(true);
+  const register = page.getByRole('button', { name: 'Registrar cliente' });
+  await expect(register).toBeDisabled();
+  await page.getByLabel('Nombre', { exact: true }).fill('   ');
+  await page.getByLabel('Correo electrónico').fill('maria-e2e@example.com');
+  await expect(register).toBeDisabled();
   await page.getByLabel('Nombre', { exact: true }).fill('María E2E');
-  await page.getByRole('button', { name: 'English (MX)' }).click();
+  await page.getByLabel('Correo electrónico').fill('maria@ejemplo');
+  await expect(register).toBeDisabled();
+  await page.getByRole('combobox', { name: 'Idioma' }).click();
+  await page.getByRole('option', { name: 'English (MX)' }).click();
   await expect(
     page.getByRole('heading', { name: 'New customer' }),
   ).toBeVisible();
   await expect(page.getByLabel('Name', { exact: true })).toHaveValue(
     'María E2E',
   );
-  await page.getByRole('button', { name: 'Español (MX)' }).click();
+  await page.getByRole('combobox', { name: 'Language' }).click();
+  await page.getByRole('option', { name: 'Español (MX)' }).click();
   await page.getByLabel('Correo electrónico').fill('maria-e2e@example.com');
+  await expect(register).toBeEnabled();
   let createRequests = 0;
   await page.route(
     (url) => url.pathname === '/customers/new',
@@ -255,12 +268,18 @@ test('uses a private session and manages clients on a phone', async ({
   });
   await expect(createdDialog).toContainText('Cliente registrado.');
   await createdDialog.getByRole('button', { name: 'Cerrar' }).click();
+  await expect(register).toBeDisabled();
   expect(createRequests).toBe(1);
   await page.getByRole('link', { name: 'Volver al directorio' }).click();
   await page.getByLabel('Buscar').fill('no coincide');
-  const noMatches = page.getByRole('dialog', { name: 'Directorio' });
-  await expect(noMatches).toContainText('No se encontraron coincidencias.');
-  await noMatches.getByRole('button', { name: 'Cerrar' }).click();
+  await expect(page.getByRole('status')).toHaveText(
+    'No se encontraron coincidencias.',
+  );
+  await expect(page.getByRole('searchbox', { name: 'Buscar' })).toHaveCount(0);
+  await expect(
+    page.getByRole('navigation', { name: 'Paginación' }),
+  ).toHaveCount(0);
+  await page.getByRole('button', { name: 'Limpiar filtros' }).click();
   await page.getByLabel('Buscar').fill('maria-e2e');
   await page.getByRole('combobox', { name: 'Estado', exact: true }).click();
   await page.getByRole('option', { name: 'Pendientes', exact: true }).click();
@@ -270,7 +289,10 @@ test('uses a private session and manages clients on a phone', async ({
   ).toHaveCount(0);
   await page.getByRole('link', { name: 'Editar estado' }).click();
   await expect(page).toHaveURL(/\/customers\/[^/]+\/edit$/);
+  const save = page.getByRole('button', { name: 'Guardar estado' });
+  await expect(save).toBeDisabled();
   await page.getByRole('radio', { name: 'Activo', exact: true }).check();
+  await expect(save).toBeEnabled();
   await page.getByRole('button', { name: 'Guardar estado' }).click();
   await page.getByRole('button', { name: 'Confirmar cambio' }).click();
   const saved = page.getByRole('dialog', { name: 'Operación completada' });

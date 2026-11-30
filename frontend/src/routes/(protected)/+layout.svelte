@@ -80,8 +80,8 @@
     {@render brand()}
     <noscript>{@render links()}</noscript>
     <div class="mobile-actions">
-      <LanguageSwitch />
       {@render logout()}
+      <LanguageSwitch compact />
     </div>
   </header>
   <aside class="sidebar">

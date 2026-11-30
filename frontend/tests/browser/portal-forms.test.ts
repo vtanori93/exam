@@ -373,7 +373,10 @@ function directoryRoute(status = 0, retryUntil?: number, total = 51) {
       data: {
         ...session,
         customers: {
-          value: { items: status ? [] : [customer], total: status ? 0 : total },
+          value: {
+            items: status || !total ? [] : [customer],
+            total: status ? 0 : total,
+          },
           status,
           retryUntil,
         },
@@ -399,11 +402,11 @@ it('reinicia la página al buscar y sustituye la tabla por el estado vacío de l
       return Promise.resolve(new Response(null, { status: 204 }));
     request = url;
     const secondPage = url.searchParams.get('page') === '2';
-    const total = secondPage ? 51 : 0;
+    const total = url.searchParams.has('search') ? 0 : 51;
     return Promise.resolve(
       Response.json({
         success: true,
-        data: secondPage ? [customer] : [],
+        data: total ? [customer] : [],
         error: null,
         meta: {
           request_id: 'a'.repeat(32),
@@ -413,8 +416,8 @@ it('reinicia la página al buscar y sustituye la tabla por el estado vacío de l
             page: secondPage ? 2 : 1,
             page_size: 25,
             total_items: total,
-            total_pages: secondPage ? 3 : 0,
-            has_next: secondPage,
+            total_pages: total ? 3 : 0,
+            has_next: total > 0,
             has_previous: secondPage,
           },
         },
@@ -427,21 +430,28 @@ it('reinicia la página al buscar y sustituye la tabla por el estado vacío de l
     .element(page.getByRole('button', { name: 'Página 2', exact: true }))
     .toHaveAttribute('aria-current', 'page');
   expect(request?.search).toBe('?page=2');
+  await page.getByRole('button', { name: 'Anterior', exact: true }).click();
+  await expect
+    .element(page.getByRole('button', { name: 'Página 1', exact: true }))
+    .toHaveAttribute('aria-current', 'page');
+  await page.getByRole('button', { name: 'Siguiente', exact: true }).click();
+  await expect
+    .element(page.getByRole('button', { name: 'Página 2', exact: true }))
+    .toHaveAttribute('aria-current', 'page');
   await page
     .getByRole('searchbox', { name: 'Buscar' })
     .fill('Sin coincidencia');
-  const notice = page.getByRole('dialog', { name: 'Directorio' });
   await expect
-    .element(
-      notice.getByText('No se encontraron coincidencias.', { exact: true }),
-    )
-    .toBeVisible();
-  await notice.getByRole('button', { name: 'Cerrar' }).click();
+    .element(page.getByRole('status'))
+    .toHaveTextContent('No se encontraron coincidencias.');
   expect(request?.searchParams.get('search')).toBe('Sin coincidencia');
   expect(request?.searchParams.has('page')).toBe(false);
-  await expect
-    .element(page.getByRole('button', { name: 'Siguiente', exact: true }))
-    .toBeDisabled();
+  expect(
+    page.getByRole('searchbox', { name: 'Buscar' }).elements(),
+  ).toHaveLength(0);
+  expect(
+    page.getByRole('navigation', { name: 'Paginación' }).elements(),
+  ).toHaveLength(0);
 });
 
 it('redirige al login cuando vence la sesión al abrir el directorio', async () => {
@@ -500,6 +510,30 @@ function refreshDirectory() {
   refresh();
 }
 
+it('oculta los controles cuando no hay clientes y los restaura al recibir el primero', async () => {
+  directoryTransport((url) => Promise.resolve(directoryReply(url)));
+  directory(0, undefined, 0);
+  await expect
+    .element(page.getByRole('status'))
+    .toHaveTextContent('No hay clientes para mostrar.');
+  expect(page.getByRole('table').elements()).toHaveLength(0);
+  expect(
+    page.getByRole('searchbox', { name: 'Buscar' }).elements(),
+  ).toHaveLength(0);
+  expect(
+    page.getByRole('navigation', { name: 'Paginación' }).elements(),
+  ).toHaveLength(0);
+
+  refreshDirectory();
+  await expect.element(page.getByRole('table')).toBeVisible();
+  await expect
+    .element(page.getByRole('searchbox', { name: 'Buscar' }))
+    .toBeVisible();
+  await expect
+    .element(page.getByRole('navigation', { name: 'Paginación' }))
+    .toBeVisible();
+});
+
 it('aplica el filtro y el tamaño de página y distingue una página fuera de rango', async () => {
   const respond = vi.fn((url: URL) =>
     Promise.resolve(
@@ -525,14 +559,10 @@ it('aplica el filtro y el tamaño de página y distingue una página fuera de ra
     '?status=ACTIVE&page_size=50',
   );
   await page.getByRole('button', { name: 'Última página' }).click();
-  const notice = page.getByRole('dialog', { name: 'Directorio' });
   await expect
-    .element(
-      notice.getByText('Esta página ya no está disponible.', { exact: true }),
-    )
-    .toBeVisible();
-  await notice.getByRole('button', { name: 'Cerrar' }).click();
-  await page.getByRole('button', { name: 'Anterior' }).click();
+    .element(page.getByRole('status'))
+    .toHaveTextContent('Esta página ya no está disponible.');
+  await page.getByRole('button', { name: 'Ir a la primera página' }).click();
   await expect
     .element(page.getByRole('button', { name: 'Página 1', exact: true }))
     .toHaveAttribute('aria-current', 'page');
@@ -605,7 +635,7 @@ it('reemplaza una consulta obsoleta y reconcilia cambios en segundo plano sin va
   );
   refreshDirectory();
   await expect
-    .element(page.getByText('Mostrando 0 de 0 clientes'))
+    .element(page.getByText('No se encontraron coincidencias.'))
     .toBeVisible();
   respond.mockResolvedValueOnce(new Response(null, { status: 401 }));
   refreshDirectory();
@@ -691,6 +721,45 @@ it('renderiza los estados del catálogo y recupera el foco después de cerrar la
   await selector.click();
   await userEvent.keyboard('{ArrowDown}{Escape}');
   await expect.element(selector).toHaveAttribute('aria-expanded', 'false');
+
+  const send = page.getByRole('button', { name: 'Probar envío' });
+  const email = page.getByRole('textbox', { name: 'Correo electrónico' });
+  await expect.element(send).toBeDisabled();
+  const form = document.querySelector('main form');
+  if (!(form instanceof HTMLFormElement))
+    throw new Error('Falta el formulario de prueba.');
+  form.dispatchEvent(
+    new SubmitEvent('submit', { bubbles: true, cancelable: true }),
+  );
+  await email.fill('correo@ejemplo');
+  await expect.element(send).toBeDisabled();
+  await email.fill('correo@example.test');
+  await expect.element(send).toBeEnabled();
+  await expect
+    .element(page.getByRole('radio', { name: 'Bloqueado' }))
+    .toBeChecked();
+  await page.getByRole('radio', { name: 'Activo' }).click();
+  await expect
+    .element(selector.getByText('Activo', { exact: true }))
+    .toBeVisible();
+  await send.click();
+  await expect
+    .element(page.getByRole('button', { name: 'Procesando…' }))
+    .toBeDisabled();
+  form.dispatchEvent(
+    new SubmitEvent('submit', { bubbles: true, cancelable: true }),
+  );
+  const preview = page.getByRole('dialog', { name: 'Operación completada' });
+  await expect
+    .element(preview.getByText('La prueba terminó correctamente.'))
+    .toBeVisible();
+  await preview.getByRole('button', { name: 'Cerrar' }).click();
+  await page.getByRole('button', { name: 'Restablecer' }).click();
+  await expect.element(email).toHaveValue('');
+  await expect
+    .element(page.getByRole('radio', { name: 'Pendiente' }))
+    .toBeChecked();
+  await expect.element(send).toBeDisabled();
 
   const successButton = page.getByRole('button', {
     name: 'Mostrar mensaje de éxito',
@@ -907,34 +976,31 @@ it('redirige al login cuando vence la sesión con el portal abierto', async () =
   );
 });
 
-it('recupera un directorio inaccesible y conserva el filtro al volver a cargar datos de servidor', async () => {
+it('recupera el directorio y restaura los controles al quitar un filtro sin coincidencias', async () => {
   const respond = vi.fn((url: URL) =>
-    Promise.resolve(directoryReply(url, [], 0)),
+    Promise.resolve(
+      url.searchParams.has('status')
+        ? directoryReply(url, [], 0)
+        : directoryReply(url),
+    ),
   );
   directoryTransport(respond);
   directory(503, Date.now() - 1);
   const dialog = page.getByRole('alertdialog');
   await dialog.getByRole('button', { name: 'Volver a intentar' }).click();
-  const notice = page.getByRole('dialog', { name: 'Directorio' });
-  await expect
-    .element(
-      notice.getByText('No se encontraron coincidencias.', { exact: true }),
-    )
-    .toBeVisible();
-  await notice.getByRole('button', { name: 'Cerrar' }).click();
+  await expect.element(page.getByRole('table')).toBeVisible();
   await page.getByRole('combobox', { name: 'Estado', exact: true }).click();
-  await page.getByRole('option', { name: 'Activos' }).click();
+  await page.getByRole('option', { name: 'Activos', exact: true }).click();
   await expect
-    .element(
-      notice.getByText('No se encontraron coincidencias.', { exact: true }),
-    )
-    .toBeVisible();
-  await notice.getByRole('button', { name: 'Cerrar' }).click();
+    .element(page.getByRole('status'))
+    .toHaveTextContent('No se encontraron coincidencias.');
   updates.set(directoryRoute());
   await expect
-    .element(page.getByText('Mostrando 0 de 0 clientes'))
-    .toBeVisible();
-  expect(respond).toHaveBeenCalledTimes(2);
+    .element(page.getByRole('status'))
+    .toHaveTextContent('No se encontraron coincidencias.');
+  await page.getByRole('button', { name: 'Limpiar filtros' }).click();
+  await expect.element(page.getByRole('table')).toBeVisible();
+  expect(respond).toHaveBeenCalledTimes(3);
 });
 
 it('ignora opciones de idioma ajenas al contrato antes de mejorar el selector', () => {
