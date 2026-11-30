@@ -59,18 +59,6 @@
       <MaterialIcon name="group" />
       <span class="nav-label">{$t('Directorio')}</span>
     </a>
-    <a
-      class="nav-link"
-      href={resolve('/(protected)/components')}
-      aria-label={$t('Catálogo de componentes')}
-      title={$t('Catálogo de componentes')}
-      aria-current={page.route.id === '/(protected)/components'
-        ? 'page'
-        : undefined}
-    >
-      <MaterialIcon name="grid_view" />
-      <span class="nav-label">{$t('Catálogo de componentes')}</span>
-    </a>
   </nav>
 {/snippet}
 

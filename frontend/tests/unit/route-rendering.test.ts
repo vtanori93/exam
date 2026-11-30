@@ -4,6 +4,7 @@ import RouteView from './fixtures/RouteView.svelte';
 
 const state = vi.hoisted(() => ({
   route: { id: '/(protected)' },
+  url: new URL('http://localhost/'),
   status: 404,
   error: { message: 'Internal diagnostic', requestId: 'synthetic-request' },
 }));
@@ -188,16 +189,40 @@ it('mantiene alta y edición en páginas separadas con respaldo HTML', () => {
   expect(body).not.toContain('name="email"');
 });
 
-it('presenta el catálogo en el layout protegido', () => {
-  state.route.id = '/(protected)/components';
-  try {
-    const { body } = render(RouteView, {
-      props: { view: { name: 'catalog' } },
-    });
-    expect(body).toContain('Catálogo de componentes');
-    expect(body).toContain('aria-current="page"');
-    expect(body).toContain('test@example.com');
-  } finally {
-    state.route.id = '/(protected)';
-  }
-});
+it.each(['', '?catalog=1'])(
+  'presenta el catálogo en el directorio (%s)',
+  (search) => {
+    state.url.search = search;
+    try {
+      const { body } = render(RouteView, {
+        props: {
+          view: {
+            name: 'customers',
+            props: {
+              form: null,
+              params: {},
+              data: {
+                ...user,
+                customers: {
+                  value: { items: [], total: 0 },
+                  status: 0,
+                  retryUntil: undefined,
+                },
+              },
+            },
+          },
+        },
+      });
+      const catalog = body.match(
+        /<details[^>]*id="component-catalog"[^>]*>/,
+      )?.[0];
+      expect(catalog).toBeDefined();
+      expect(catalog?.includes(' open')).toBe(Boolean(search));
+      expect(body).toMatch(/<summary[^>]*>Catálogo de componentes<\/summary>/);
+      expect(body).toContain('aria-current="page"');
+      expect(body).toContain('test@example.com');
+    } finally {
+      state.url.search = '';
+    }
+  },
+);

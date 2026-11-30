@@ -17,3 +17,4 @@ reports/
 .coverage
 coverage/
 .support-password
+!/.support-password

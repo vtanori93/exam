@@ -710,7 +710,12 @@ it('conserva un alta pendiente y presenta los errores de campo devueltos por el 
 
 it('renderiza los estados del catálogo y recupera el foco después de cerrar la navegación', async () => {
   await page.viewport(390, 844);
-  open({ name: 'catalog' });
+  directory(0, undefined, 0);
+  const catalog = page.getByText('Catálogo de componentes', { exact: true });
+  const email = page.getByRole('textbox', { name: 'Correo electrónico' });
+  await expect.element(email).not.toBeInTheDocument();
+  await catalog.click();
+  await expect.element(email).toBeVisible();
   const selector = page.getByRole('combobox', { name: 'Estado', exact: true });
   await selector.click();
   await page.getByRole('option', { name: 'Bloqueado' }).click();
@@ -723,7 +728,6 @@ it('renderiza los estados del catálogo y recupera el foco después de cerrar la
   await expect.element(selector).toHaveAttribute('aria-expanded', 'false');
 
   const send = page.getByRole('button', { name: 'Probar envío' });
-  const email = page.getByRole('textbox', { name: 'Correo electrónico' });
   await expect.element(send).toBeDisabled();
   const form = document.querySelector('main form');
   if (!(form instanceof HTMLFormElement))
@@ -798,7 +802,7 @@ it('renderiza los estados del catálogo y recupera el foco después de cerrar la
 
 it('pliega la barra lateral con el teclado y restaura el menú sin perder el foco', async () => {
   await page.viewport(1280, 800);
-  open({ name: 'catalog' });
+  directory();
   const toggle = page.getByRole('button', { name: 'Contraer menú lateral' });
   const navigation = page.getByRole('navigation', {
     name: 'Navegación principal',
@@ -820,26 +824,17 @@ it('pliega la barra lateral con el teclado y restaura el menú sin perder el foc
   await expect.element(expand).toHaveFocus();
   expect(document.getElementById(panelId)?.hidden).toBe(true);
   const directoryLink = navigation.getByRole('link', { name: 'Directorio' });
-  const catalogLink = navigation.getByRole('link', {
-    name: 'Catálogo de componentes',
-  });
   await expect.element(directoryLink).toBeVisible();
-  await expect.element(catalogLink).toBeVisible();
   expect(
     directoryLink.element().querySelector('.material-icon.group'),
   ).not.toBeNull();
-  expect(
-    catalogLink.element().querySelector('.material-icon.grid_view'),
-  ).not.toBeNull();
-  const label = catalogLink.element().querySelector('.nav-label');
-  if (!label) throw new Error('Falta la etiqueta del catálogo.');
+  const label = directoryLink.element().querySelector('.nav-label');
+  if (!label) throw new Error('Falta la etiqueta del directorio.');
   expect(getComputedStyle(label).display).toBe('none');
   expect(width()).toBeLessThan(expandedWidth);
   await userEvent.keyboard('{Space}');
   await expect.element(toggle).toHaveFocus();
-  await expect
-    .element(navigation.getByRole('link', { name: 'Catálogo de componentes' }))
-    .toBeVisible();
+  await expect.element(directoryLink).toBeVisible();
   expect(width()).toBe(expandedWidth);
 });
 
@@ -1041,7 +1036,7 @@ it('ignora el tamaño y página actuales al interactuar con el paginador', async
 
 it('deja la navegación cerrada cuando cambia la ruta en el escritorio', async () => {
   await page.viewport(1280, 720);
-  open({ name: 'catalog' });
+  directory();
   const [notify] = vi.mocked(afterNavigate).mock.calls[1] ?? [];
   if (!notify) throw new Error('Falta el observador de navegación protegida.');
   notify({

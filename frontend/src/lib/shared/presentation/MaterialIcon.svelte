@@ -4,7 +4,6 @@
     chevron_right: '\ue5cc',
     close: '\ue5cd',
     first_page: '\ue5dc',
-    grid_view: '\ue9b0',
     group: '\uea21',
     keyboard_arrow_down: '\ue313',
     last_page: '\ue5dd',

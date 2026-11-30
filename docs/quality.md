@@ -1,6 +1,6 @@
 # Calidad y aceptación
 
-Ejecuta `make up-observability`, crea la cuenta de soporte con `./scripts/create_user.py` y ejecuta `make quality`. El alta local usa el archivo privado `.support-password`. En un entorno aislado, crea una cuenta sintética con `--email` y `--password-file`. Cada verificación propaga su código de salida.
+Ejecuta `make up-observability`, crea la cuenta de soporte con `./scripts/create_user.py` y ejecuta `make quality`. La cuenta de demostración usa el archivo versionado `.support-password`. En un entorno aislado, crea una cuenta sintética con `--email` y `--password-file`. Cada verificación propaga su código de salida.
 
 [backend/tools](../backend/tools/) contiene los controles en Python de arquitectura y dependencias, la lista de Vulture y la prueba de arranque. [frontend/tools](../frontend/tools/) contiene las configuraciones de calidad del frontend y sus verificaciones de navegador, interfaz y observabilidad. [scripts/check_environment.py](../scripts/check_environment.py) comprueba el contrato de entorno compartido por Compose y ambos proyectos.
 

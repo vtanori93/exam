@@ -5,7 +5,6 @@
   import DocsPage from '../../../src/routes/docs/+page.svelte';
   import ProtectedLayout from '../../../src/routes/(protected)/+layout.svelte';
   import CustomersPage from '../../../src/routes/(protected)/+page.svelte';
-  import CatalogPage from '../../../src/routes/(protected)/components/+page.svelte';
   import DetailPage from '../../../src/routes/(protected)/customers/[customer_id]/+page.svelte';
   import EditPage from '../../../src/routes/(protected)/customers/[customer_id]/edit/+page.svelte';
   import CreatePage from '../../../src/routes/(protected)/customers/new/+page.svelte';
@@ -51,8 +50,6 @@
         <EditPage {...view.props} />
       {:else if view.name === 'create'}
         <CreatePage {...view.props} />
-      {:else}
-        <CatalogPage />
       {/if}
     </ProtectedLayout>
   {/if}

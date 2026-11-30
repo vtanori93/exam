@@ -98,7 +98,7 @@ test('responsive matrix keeps portal routes and selection inside the viewport', 
       ).toHaveAttribute('aria-current', 'page');
       await expect(
         drawer.getByRole('link', { name: 'Catálogo de componentes' }),
-      ).toBeVisible();
+      ).toHaveCount(0);
       await expect(
         drawer.getByRole('link', { name: 'API', exact: true }),
       ).toHaveCount(0);
@@ -118,6 +118,15 @@ test('responsive matrix keeps portal routes and selection inside the viewport', 
       await expect(directory.getByRole('rowheader').first()).toContainText(
         'Cliente de distribución',
       );
+      const catalog = page.locator('#component-catalog');
+      await expect(catalog).toBeVisible();
+      const summary = catalog.locator('summary');
+      await summary.click();
+      await expect(
+        catalog.getByRole('heading', { name: 'Formulario de prueba' }),
+      ).toBeVisible();
+      await noOverflow(page);
+      await summary.click();
     }
     if (width === 1280) {
       const navigation = page.getByRole('navigation', {
@@ -129,6 +138,9 @@ test('responsive matrix keeps portal routes and selection inside the viewport', 
       await expect(
         navigation.getByRole('link', { name: 'API', exact: true }),
       ).toHaveCount(0);
+      await expect(
+        navigation.getByRole('link', { name: 'Catálogo de componentes' }),
+      ).toHaveCount(0);
       await collapse.click({ trial: true });
       await collapse.press('Enter');
       const expand = page.getByRole('button', {
@@ -137,16 +149,18 @@ test('responsive matrix keeps portal routes and selection inside the viewport', 
       await expect(expand).toBeFocused();
       await expect(expand).toHaveAttribute('aria-expanded', 'false');
       const directory = navigation.getByRole('link', { name: 'Directorio' });
-      const catalog = navigation.getByRole('link', {
-        name: 'Catálogo de componentes',
-      });
-      await expect(catalog.locator('.nav-label')).toBeHidden();
-      await expect(catalog.locator('.material-icon')).toBeVisible();
+      await expect(directory.locator('.nav-label')).toBeHidden();
+      await expect(directory.locator('.material-icon')).toBeVisible();
       await noOverflow(page);
-      await catalog.click();
-      await expect(page).toHaveURL(/\/components$/);
+      const catalog = page.locator('#component-catalog');
+      const summary = catalog.locator('summary');
+      const email = catalog.getByRole('textbox', {
+        name: 'Correo electrónico',
+      });
+      await expect(email).toBeHidden();
+      await summary.press('Enter');
+      await expect(page).toHaveURL(/\/$/);
       await expect(expand).toHaveAttribute('aria-expanded', 'false');
-      const email = page.getByRole('textbox', { name: 'Correo electrónico' });
       await expect(email).toHaveCSS('font-family', /^Candara/);
       await expect(email).toHaveCSS('font-weight', '400');
       await email.click({ trial: true });
@@ -154,12 +168,12 @@ test('responsive matrix keeps portal routes and selection inside the viewport', 
       await expect(email).toBeFocused();
       await expect(email).toHaveCSS('box-shadow', 'none');
       await expect(email).toHaveCSS('outline-offset', '-2px');
-      await expect(page.getByRole('combobox', { name: 'Estado' })).toHaveCSS(
+      await expect(catalog.getByRole('combobox', { name: 'Estado' })).toHaveCSS(
         'font-weight',
         '400',
       );
-      await directory.click();
-      await expect(page).toHaveURL(/\/$/);
+      await summary.press('Space');
+      await expect(email).toBeHidden();
       await expand.click({ trial: true });
       await expand.press('Space');
       await expect(collapse).toBeFocused();
@@ -276,11 +290,21 @@ test('accessibility checks labels, keyboard and contrast', async ({
   await expect(password).toHaveAttribute('type', 'password');
   await signIn(page);
   await page.goto('/components');
-  const select = page.getByRole('combobox', { name: 'Estado', exact: true });
+  await expect(page).toHaveURL(/\/\?catalog=1#component-catalog$/);
+  const select = page.locator('#component-catalog').getByRole('combobox', {
+    name: 'Estado',
+    exact: true,
+  });
   await expect(select).toHaveAttribute('aria-expanded', 'false');
+  await select.click({ trial: true });
+  await page.mouse.move(0, 0);
   await select.focus();
+  await expect(select).toBeFocused();
   await page.keyboard.press('Enter');
+  await expect(select).toHaveAttribute('aria-expanded', 'true');
   await page.keyboard.press('ArrowDown');
+  const blocked = page.getByRole('option', { name: 'Bloqueado', exact: true });
+  await expect(blocked).toHaveClass(/pointed/);
   await page.keyboard.press('Enter');
   await expect(select).toContainText('Bloqueado');
   await page.keyboard.press('Enter');
@@ -458,10 +482,9 @@ test('visual catalog remains stable and uses local Candara', async ({
     [1440, 900],
   ] as const) {
     await page.setViewportSize({ width, height });
-    await page.goto('/components');
-    await page
-      .getByRole('heading', { name: 'Catálogo de componentes' })
-      .waitFor();
+    await page.goto('/?catalog=1#component-catalog');
+    const catalog = page.locator('#component-catalog');
+    await expect(catalog).toHaveJSProperty('open', true);
     expect(
       await page.evaluate(async () => {
         const faces = await Promise.all(
@@ -479,7 +502,7 @@ test('visual catalog remains stable and uses local Candara', async ({
         );
       }),
     ).toBe(true);
-    const icon = page.locator('.leading .material-icon.mail');
+    const icon = catalog.locator('.leading .material-icon.mail');
     await expect(icon).toHaveAttribute('aria-hidden', 'true');
     await expect(icon).toHaveCSS('font-family', '"Material Symbols Outlined"');
     expect(
@@ -495,8 +518,7 @@ test('visual catalog remains stable and uses local Candara', async ({
       await expect(
         page.getByRole('progressbar', { name: 'Actividad del portal' }),
       ).toBeHidden();
-      await expect(page).toHaveScreenshot('components-' + width + '.png', {
-        fullPage: true,
+      await expect(catalog).toHaveScreenshot('components-' + width + '.png', {
         animations: 'disabled',
         maxDiffPixelRatio: 0.004,
       });

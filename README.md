@@ -67,7 +67,7 @@ El portal arranca y aplica las migraciones sin solicitar credenciales de usuario
 ./scripts/create_user.py
 ```
 
-El comando sin argumentos crea `support@support.mx` con la contraseña de `.support-password`, un archivo privado de una sola línea en la raíz del repositorio. Usa permisos `600` o `400`. Git ignora ese archivo. La ejecución no requiere `sudo` ni solicita datos. Si falta el archivo, el comando indica su ruta y termina.
+El comando sin argumentos crea `support@support.mx` con la contraseña de `.support-password`, un archivo versionado de una sola línea en la raíz del repositorio. Esta contraseña es pública y se usa en la demo. Para otros entornos, indica `--email` y `--password-file` con un archivo privado de permisos `600` o `400`. La ejecución no requiere `sudo` ni solicita datos. Si falta el archivo, el comando indica su ruta y termina.
 
 Para dar de alta otra cuenta, ejecuta `./scripts/create_user.py --email usuario@example.com`. En una terminal, el script pide la contraseña de forma oculta y solicita confirmación. El correo debe ser válido y tener hasta 64 caracteres. La contraseña debe tener de 8 a 128 caracteres e incluir al menos una mayúscula, una minúscula, un número y un carácter especial. El portal usa el correo como usuario de acceso, guarda el hash Argon2id en PostgreSQL y rechaza correos duplicados.
 

@@ -5,7 +5,7 @@ import type { PageProps as EditProps } from '../../../src/routes/(protected)/cus
 import type { PageProps as CreateProps } from '../../../src/routes/(protected)/customers/new/$types';
 
 export type View =
-  | { name: 'error' | 'docs' | 'catalog' }
+  | { name: 'error' | 'docs' }
   | { name: 'login'; props: LoginProps }
   | { name: 'customers'; props: DirectoryProps }
   | { name: 'detail'; props: DetailProps }

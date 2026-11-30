@@ -24,12 +24,15 @@ def read_password(path: Path | None) -> str:
         try:
             descriptor = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
         except FileNotFoundError:
-            raise ValueError(
-                f"Falta el archivo privado de contraseña {path}."
-            ) from None
+            raise ValueError(f"Falta el archivo de contraseña {path}.") from None
         with os.fdopen(descriptor, encoding="utf-8") as source:
             mode = os.fstat(source.fileno()).st_mode
-            if not stat.S_ISREG(mode) or stat.S_IMODE(mode) not in {0o600, 0o400}:
+            if not stat.S_ISREG(mode):
+                raise ValueError("Usa un archivo de contraseña regular.")
+            if path != SUPPORT_PASSWORD_FILE and stat.S_IMODE(mode) not in {
+                0o600,
+                0o400,
+            }:
                 raise ValueError("Usa un archivo de contraseña con permisos 600 o 400.")
             try:
                 return source.read().removesuffix("\n")

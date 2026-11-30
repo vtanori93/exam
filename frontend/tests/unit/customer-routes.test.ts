@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { load as loadLayout } from '../../src/routes/(protected)/+layout.server';
 import { load as loadDirectory } from '../../src/routes/(protected)/+page.server';
+import { load as loadCatalog } from '../../src/routes/(protected)/components/+page.server';
 import { actions as createActions } from '../../src/routes/(protected)/customers/new/+page.server';
 import { load as loadDetail } from '../../src/routes/(protected)/customers/[customer_id]/+layout.server';
 import { actions as editActions } from '../../src/routes/(protected)/customers/[customer_id]/edit/+page.server';
@@ -112,6 +113,23 @@ it('entrega la vigencia restante de una sesión y acota la ya vencida', async ()
   });
   event.locals.sessionExpiresAt = now - 1;
   expect(await loadLayout(event)).toEqual({ identity, sessionRemainingMs: 0 });
+});
+
+it('conserva los enlaces al catálogo y protege su redirección al directorio', () => {
+  const { locals } = eventFor(
+    new Request(origin + '/components'),
+    '/(protected)/components',
+  );
+  expect(() => loadCatalog({ locals })).toThrow(
+    expect.objectContaining({ status: 303, location: '/login' }),
+  );
+  locals.identity = identity;
+  expect(() => loadCatalog({ locals })).toThrow(
+    expect.objectContaining({
+      status: 308,
+      location: '/?catalog=1#component-catalog',
+    }),
+  );
 });
 
 it('carga el primer listado y el detalle con la identidad ya verificada', async () => {
