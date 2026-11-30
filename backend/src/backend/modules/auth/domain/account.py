@@ -1,19 +1,13 @@
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
 from typing import Protocol
 from uuid import UUID
 
 TOKEN_SECONDS = 900
-BOOTSTRAP_USERNAME_GUIDANCE = (
-    "Usa de 3 a 64 caracteres con un correo válido o un nombre que empiece "
-    "con una letra ASCII o un número y solo incluya letras ASCII, números, "
-    "punto, guion o guion bajo."
-)
 BOOTSTRAP_PASSWORD_GUIDANCE = (
-    "La contraseña debe tener entre 12 y 128 caracteres "
-    "y al menos un carácter que no sea espacio."
+    "La contraseña debe tener entre 8 y 128 caracteres e incluir "
+    "una mayúscula, una minúscula, un número y un carácter especial."
 )
 
 
@@ -47,20 +41,17 @@ def normalize_username(username: str) -> str:
     return username.strip().casefold()
 
 
-def validate_bootstrap_username(username: str) -> str:
-    normalized = normalize_username(username)
-    name = r"[a-z0-9][a-z0-9_.-]*"
-    email = (
-        r"[a-z0-9][a-z0-9_+%-]*(?:\.[a-z0-9_+%-]+)*"
-        r"@(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]*[a-z0-9])?"
-    )
-    if not 3 <= len(normalized) <= 64 or not re.fullmatch(
-        f"(?:{name}|{email})", normalized
-    ):
-        raise ValueError(BOOTSTRAP_USERNAME_GUIDANCE)
-    return normalized
-
-
 def validate_bootstrap_password(password: str) -> None:
-    if not 12 <= len(password) <= 128 or password.isspace():
+    if not (
+        8 <= len(password) <= 128
+        and any(character.isupper() for character in password)
+        and any(character.islower() for character in password)
+        and any(character.isdecimal() for character in password)
+        and any(
+            character.isprintable()
+            and not character.isalnum()
+            and not character.isspace()
+            for character in password
+        )
+    ):
         raise ValueError(BOOTSTRAP_PASSWORD_GUIDANCE)

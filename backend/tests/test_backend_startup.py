@@ -55,35 +55,41 @@ def test_create_and_reset_accounts(database: None) -> None:
         ("create", "{}", None, 2, "Entrada de credenciales inválida."),
         (
             "create",
-            json.dumps({"username": "x", "password": "synthetic-password"}),
+            json.dumps({"username": "x", "password": "Synthet1!c"}),
             None,
             2,
-            "Usa de 3 a 64",
+            "Ingresa un correo electrónico válido.",
         ),
         (
             "create",
-            json.dumps({"username": "Valid-User", "password": "synthetic-password"}),
+            json.dumps(
+                {"username": "Valid-User@Example.com", "password": "Synthet1!c"}
+            ),
             IntegrityError("statement", None, Exception("test")),
             2,
             "No se pudo crear la cuenta.",
         ),
         (
             "create",
-            json.dumps({"username": "Valid-User", "password": "synthetic-password"}),
+            json.dumps(
+                {"username": "Valid-User@Example.com", "password": "Synthet1!c"}
+            ),
             None,
             0,
             "Cuenta creada.",
         ),
         (
             "create",
-            json.dumps({"username": "Valid-User", "password": "synthetic-password"}),
+            json.dumps(
+                {"username": "Valid-User@Example.com", "password": "Synthet1!c"}
+            ),
             SQLAlchemyError("test"),
             2,
             "No se pudo guardar la cuenta en PostgreSQL.",
         ),
         (
             "reset",
-            json.dumps({"username": "Valid-User", "password": "synthetic-password"}),
+            json.dumps({"username": "Valid-User", "password": "Synthet1!c"}),
             None,
             0,
             "Contraseña actualizada.",
@@ -109,9 +115,22 @@ def test_bootstrap_cli(
     captured = capsys.readouterr()
     assert message in (captured.out if code == 0 else captured.err)
     if code == 0 or exception is not None:
-        configure.assert_called_once_with(operation, "valid-user", "synthetic-password")
+        username = "valid-user" if operation == "reset" else "valid-user@example.com"
+        configure.assert_called_once_with(operation, username, "Synthet1!c")
     else:
         configure.assert_not_called()
+
+
+@pytest.mark.parametrize("email", ["syn..test@example.com", "a" * 58 + "@example.com"])
+def test_account_email_rejects_invalid_or_oversized_addresses(email: str) -> None:
+    with pytest.raises(ValueError, match="correo"):
+        bootstrap.validate_account_email(email)
+
+
+def test_account_email_uses_the_same_identity_as_login() -> None:
+    assert bootstrap.validate_account_email("  Team+Tag@Example.com ") == (
+        "team+tag@example.com"
+    )
 
 
 def test_serve_passes_concurrency_settings_to_uvicorn(

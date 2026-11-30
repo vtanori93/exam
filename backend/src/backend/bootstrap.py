@@ -2,6 +2,7 @@ import argparse
 import sys
 from uuid import uuid4
 
+from email_validator import EmailNotValidError, validate_email
 from pydantic import BaseModel, ValidationError
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
@@ -9,8 +10,8 @@ from sqlalchemy.orm import Session
 
 from backend.composition import passwords
 from backend.modules.auth.domain.account import (
+    normalize_username,
     validate_bootstrap_password,
-    validate_bootstrap_username,
 )
 from backend.modules.auth.infrastructure.repository import AccountRow
 from backend.shared.database import engine
@@ -19,6 +20,17 @@ from backend.shared.database import engine
 class BootstrapCredentials(BaseModel):
     username: str
     password: str
+
+
+def validate_account_email(value: str) -> str:
+    email = normalize_username(value)
+    if len(email) > 64:
+        raise ValueError("El correo no puede exceder 64 caracteres.")
+    try:
+        validate_email(email, check_deliverability=False)
+    except EmailNotValidError as exc:
+        raise ValueError("Ingresa un correo electrónico válido.") from exc
+    return email
 
 
 def configure_account(operation: str, username: str, password: str) -> None:
@@ -50,7 +62,11 @@ def main() -> int:
     operation = parser.parse_args().operation
     try:
         data = BootstrapCredentials.model_validate_json(sys.stdin.read(), strict=True)
-        username = validate_bootstrap_username(data.username)
+        username = (
+            normalize_username(data.username)
+            if operation == "reset"
+            else validate_account_email(data.username)
+        )
         validate_bootstrap_password(data.password)
         configure_account(operation, username, data.password)
     except ValidationError:

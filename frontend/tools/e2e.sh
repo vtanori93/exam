@@ -16,7 +16,7 @@ export BOOTSTRAP_USERNAME=synthetic-browser@example.com
 export E2E_PWA_USERNAME=synthetic-pwa@example.com
 export E2E_EXPIRED_TOKEN_FILE="$workspace/expired-token"
 export BOOTSTRAP_PASSWORD_FILE="$workspace/password" E2E_USERNAME="$BOOTSTRAP_USERNAME"
-python3 -c 'import secrets; print("synthetic-"+secrets.token_hex(24)+chr(36)+"!!")' > "$BOOTSTRAP_PASSWORD_FILE"
+python3 -c 'import secrets; print("Nexo1!"+secrets.token_hex(24))' > "$BOOTSTRAP_PASSWORD_FILE"
 
 cleanup() {
   result=$?
@@ -33,7 +33,7 @@ trap 'exit 143' TERM
 
 python3 backend/tools/test_bootstrap.py start
 if [ "${E2E_MODE:-all}" = "all" ]; then
-  python3 scripts/create_user.py --username "$E2E_PWA_USERNAME" --password-file "$BOOTSTRAP_PASSWORD_FILE"
+  python3 scripts/create_user.py --email "$E2E_PWA_USERNAME" --password-file "$BOOTSTRAP_PASSWORD_FILE"
 fi
 set --
 if [ "${UPDATE_VISUAL:-0}" = "1" ]; then

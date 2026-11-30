@@ -67,7 +67,7 @@ El portal arranca y aplica las migraciones sin solicitar credenciales de usuario
 python3 scripts/create_user.py
 ```
 
-El script solicita el usuario o correo y una contraseña oculta con confirmación. Guarda el hash Argon2id en PostgreSQL y rechaza usuarios duplicados. En una instalación nueva puedes abrir el portal tras el arranque e iniciar sesión después de crear la cuenta.
+El script solicita un correo electrónico válido de hasta 64 caracteres y una contraseña oculta con confirmación. La contraseña debe tener de 8 a 128 caracteres e incluir al menos una mayúscula, una minúscula, un número y un carácter especial. El portal usa el correo como usuario de acceso, guarda el hash Argon2id en PostgreSQL y rechaza correos duplicados. En una instalación nueva puedes abrir el portal tras el arranque e iniciar sesión después de crear la cuenta.
 
 | Acceso local | URL |
 | --- | --- |
@@ -83,10 +83,10 @@ Ejecuta `make reset-password` para cambiar la contraseña de una cuenta existent
 Proporciona un archivo regular externo al repositorio con una sola línea y permisos `600` o `400`. El script envía las credenciales por entrada estándar al backend.
 
 ```sh
-python3 scripts/create_user.py --username mi-usuario --password-file /ruta/privada/password
+python3 scripts/create_user.py --email usuario@example.com --password-file /ruta/privada/password
 ```
 
-Agrega `--reset` al comando si necesitas actualizar una cuenta existente en modo no interactivo.
+Agrega `--reset` al comando si necesitas actualizar una cuenta existente en modo no interactivo. Para cuentas anteriores registradas con nombre de usuario, usa `--reset --username` con ese identificador.
 
 Los valores predeterminados se declaran en [scripts/environment.py](scripts/environment.py). `make up` genera los dos archivos de entorno locales y los secretos técnicos de una instalación nueva. Inicia PostgreSQL, Redis, FastAPI y la webapp. Usa `make up-observability` para incluir Collector, Prometheus, Loki, Tempo y Grafana.
 

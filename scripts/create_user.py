@@ -25,7 +25,9 @@ def read_password(path: Path | None) -> str:
 
     with warnings.catch_warnings():
         warnings.simplefilter("error", getpass.GetPassWarning)
-        password = getpass.getpass("Contraseña (12 a 128 caracteres): ")
+        password = getpass.getpass(
+            "Contraseña (8 a 128 caracteres, mayúscula, minúscula, número y símbolo): "
+        )
         if password != getpass.getpass("Confirma la contraseña: "):
             raise ValueError("Las contraseñas no coinciden.")
     return password
@@ -33,7 +35,12 @@ def read_password(path: Path | None) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--username", help="Nombre de usuario o correo.")
+    parser.add_argument(
+        "--email",
+        "--username",
+        dest="email",
+        help="Correo electrónico de la cuenta o identificador existente al restablecer.",
+    )
     parser.add_argument(
         "--password-file", type=Path, help="Archivo privado de contraseña."
     )
@@ -41,11 +48,15 @@ def main() -> None:
         "--reset", action="store_true", help="Actualiza una cuenta existente."
     )
     args = parser.parse_args()
-    username = args.username
+    username = args.email
     if not sys.stdin.isatty() and (not username or args.password_file is None):
-        raise ValueError("Sin terminal, indica --username y --password-file.")
+        raise ValueError("Sin terminal, indica --email y --password-file.")
     if not username:
-        username = input("Usuario o correo: ")
+        username = input(
+            "Correo electrónico o usuario existente: "
+            if args.reset
+            else "Correo electrónico: "
+        )
     payload = json.dumps(
         {"username": username, "password": read_password(args.password_file)}
     )

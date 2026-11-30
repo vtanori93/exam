@@ -47,9 +47,9 @@ jobs:
           umask 077
           credential_file=$(mktemp)
           trap 'rm -f "$credential_file"' EXIT
-          python3 -c 'import secrets; print("synthetic-"+secrets.token_hex(24))' > "$credential_file"
+          python3 -c 'import secrets; print("Nexo1!"+secrets.token_hex(24))' > "$credential_file"
           make up-observability
-          python3 scripts/create_user.py --username synthetic-ci --password-file "$credential_file"
+          python3 scripts/create_user.py --email synthetic-ci@example.com --password-file "$credential_file"
           make --keep-going lint-frontend typecheck quality-env quality
       - name: Detener el entorno de CI
         if: always()

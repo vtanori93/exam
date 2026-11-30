@@ -7,7 +7,6 @@ from redis.exceptions import ConnectionError
 
 from backend.modules.auth.domain.account import (
     validate_bootstrap_password,
-    validate_bootstrap_username,
 )
 from backend.modules.auth.infrastructure.login_throttle import (
     ACCOUNT_LIMIT,
@@ -21,28 +20,26 @@ from backend.modules.auth.infrastructure.security import JwtTokens, Passwords
 
 
 @pytest.mark.parametrize(
-    ("supplied", "expected"),
-    [("  SAMPLE_01  ", "sample_01"), ("Team+Tag@Example.mx", "team+tag@example.mx")],
+    "password",
+    [
+        "Abcd1!x",
+        "Ab1!" + "x" * 125,
+        "abcd12!x",
+        "ABCD12!X",
+        "Abcdef!x",
+        "Abcdef12",
+        "Abcde12 ",
+        "Abcde12\t",
+    ],
 )
-def test_bootstrap_normalizes_names(supplied: str, expected: str) -> None:
-    assert validate_bootstrap_username(supplied) == expected
-
-
-@pytest.mark.parametrize("username", ["ab", "a" * 65, "_bad", "sample@example", "a b"])
-def test_bootstrap_rejects_invalid_names(username: str) -> None:
-    with pytest.raises(ValueError, match="Usa de 3 a 64"):
-        validate_bootstrap_username(username)
-
-
-@pytest.mark.parametrize("password", ["x" * 11, "x" * 129, " " * 12])
 def test_bootstrap_rejects_invalid_passwords(password: str) -> None:
-    with pytest.raises(ValueError, match="entre 12 y 128"):
+    with pytest.raises(ValueError, match="entre 8 y 128"):
         validate_bootstrap_password(password)
 
 
-@pytest.mark.parametrize("length", [12, 128])
+@pytest.mark.parametrize("length", [8, 128])
 def test_bootstrap_accepts_password_length_boundaries(length: int) -> None:
-    validate_bootstrap_password("x" * length)
+    validate_bootstrap_password("Ab1!" + "x" * (length - 4))
 
 
 def test_security_rejects_short_secret_and_corrupt_hash() -> None:

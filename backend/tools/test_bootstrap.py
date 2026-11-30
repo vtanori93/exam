@@ -73,7 +73,7 @@ def account_command(password_file: Path) -> list[str]:
     return [
         "python3",
         "scripts/create_user.py",
-        "--username",
+        "--email",
         os.environ["BOOTSTRAP_USERNAME"].upper(),
         "--password-file",
         str(password_file),
@@ -115,7 +115,7 @@ def verify_initial() -> None:
     result = subprocess.run(
         account_command(invalid_file), text=True, capture_output=True, check=False
     )
-    assert result.returncode and "12 y 128" in result.stderr
+    assert result.returncode and "8 y 128" in result.stderr
     assert "breve-test" not in result.stdout + result.stderr
     run(*account_command(password_file), stdin=subprocess.DEVNULL)
     snapshot = account_snapshot()
@@ -150,7 +150,7 @@ def primary_snapshot() -> str:
 def verify_reset() -> None:
     original = Path(os.environ["BOOTSTRAP_PASSWORD_FILE"])
     replacement = original.with_name("replacement-password")
-    replacement.write_text("synthetic-" + secrets.token_hex(24))
+    replacement.write_text("Nexo1!" + secrets.token_hex(24))
     before = primary_snapshot()
     run(*account_command(replacement), "--reset", stdin=subprocess.DEVNULL)
 
