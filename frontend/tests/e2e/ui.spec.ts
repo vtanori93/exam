@@ -43,22 +43,17 @@ async function noOverflow(page: Page) {
   ).toBe(true);
 }
 
-test('responsive matrix keeps portal routes and selection inside the viewport', async ({
-  page,
-  browser,
-  baseURL,
-}) => {
-  test.setTimeout(90000);
-  await page.route('**/api/telemetry', (route) => route.abort());
-  await signIn(page);
+async function seedCustomer(
+  page: Page,
+  name: string,
+  email = 'visual-' + randomUUID().replaceAll('-', '') + '@example.com',
+) {
   const headers = { Origin: new URL(page.url()).origin };
   const created = await page.request.post('/api/customers', {
     headers,
     data: {
-      name:
-        'Cliente de distribución con nombre excepcionalmente largo ' +
-        'ABC'.repeat(15),
-      email: 'visual-' + randomUUID().replaceAll('-', '') + '@example.com',
+      name,
+      email,
     },
   });
   expect(created.status()).toBe(201);
@@ -67,7 +62,22 @@ test('responsive matrix keeps portal routes and selection inside the viewport', 
     isRecord(reply) && reply.success === true ? reply.data : undefined;
   if (!isRecord(body) || typeof body.id !== 'string')
     throw new Error('La API devolvió un identificador inválido.');
-  const { id } = body;
+  return body.id;
+}
+
+test('responsive matrix keeps portal routes and selection inside the viewport', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(90000);
+  await page.route('**/api/telemetry', (route) => route.abort());
+  await signIn(page);
+  const id = await seedCustomer(
+    page,
+    'Cliente de distribución con nombre excepcionalmente largo ' +
+      'ABC'.repeat(15),
+  );
   const guest = await browser.newContext(baseURL ? { baseURL } : {});
   await guest.route('**/api/telemetry', (route) => route.abort());
   const guestPage = await guest.newPage();
@@ -102,6 +112,7 @@ test('responsive matrix keeps portal routes and selection inside the viewport', 
       await expect(
         drawer.getByRole('link', { name: 'API', exact: true }),
       ).toHaveCount(0);
+      await expect(drawer.getByRole('link', { name: 'Perfil' })).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(drawer).toBeHidden();
       await expect(menu).toBeFocused();
@@ -118,15 +129,14 @@ test('responsive matrix keeps portal routes and selection inside the viewport', 
       await expect(directory.getByRole('rowheader').first()).toContainText(
         'Cliente de distribución',
       );
-      const catalog = page.locator('#component-catalog');
-      await expect(catalog).toBeVisible();
-      const summary = catalog.locator('summary');
-      await summary.click();
-      await expect(
-        catalog.getByRole('heading', { name: 'Formulario de prueba' }),
-      ).toBeVisible();
+      const status = directory.getByRole('combobox', {
+        name: /^Nuevo estado de Cliente de distribución/,
+      });
+      await status.scrollIntoViewIfNeeded();
+      await expect(status).toBeInViewport();
+      await expect(status).toHaveCSS('min-height', '48px');
+      await expect(menu).toBeInViewport();
       await noOverflow(page);
-      await summary.click();
     }
     if (width === 1280) {
       const navigation = page.getByRole('navigation', {
@@ -152,34 +162,38 @@ test('responsive matrix keeps portal routes and selection inside the viewport', 
       await expect(directory.locator('.nav-label')).toBeHidden();
       await expect(directory.locator('.material-icon')).toBeVisible();
       await noOverflow(page);
-      const catalog = page.locator('#component-catalog');
-      const summary = catalog.locator('summary');
-      const email = catalog.getByRole('textbox', {
-        name: 'Correo electrónico',
-      });
-      await expect(email).toBeHidden();
-      await summary.press('Enter');
-      await expect(page).toHaveURL(/\/$/);
-      await expect(expand).toHaveAttribute('aria-expanded', 'false');
-      await expect(email).toHaveCSS('font-family', /^Candara/);
-      await expect(email).toHaveCSS('font-weight', '400');
-      await email.click({ trial: true });
-      await email.focus();
-      await expect(email).toBeFocused();
-      await expect(email).toHaveCSS('box-shadow', 'none');
-      await expect(email).toHaveCSS('outline-offset', '-2px');
-      await expect(catalog.getByRole('combobox', { name: 'Estado' })).toHaveCSS(
-        'font-weight',
-        '400',
-      );
-      await summary.press('Space');
-      await expect(email).toBeHidden();
+      const search = page.getByRole('searchbox', { name: 'Buscar' });
+      await expect(search).toHaveCSS('font-family', /^Candara/);
+      await expect(search).toHaveCSS('font-weight', '400');
+      await search.click({ trial: true });
+      await search.focus();
+      await expect(search).toBeFocused();
+      await expect(search).toHaveCSS('box-shadow', 'none');
+      await expect(search).toHaveCSS('outline-offset', '-2px');
+      await expect(
+        page.getByRole('combobox', {
+          name: /^Nuevo estado de Cliente de distribución/,
+        }),
+      ).toHaveCSS('font-weight', '400');
       await expand.click({ trial: true });
       await expand.press('Space');
       await expect(collapse).toBeFocused();
       await expect(
         navigation.getByRole('link', { name: 'Directorio' }),
       ).toBeVisible();
+      const profile = navigation.getByRole('link', { name: 'Perfil' });
+      await expect(profile.locator('.material-icon.person')).toBeVisible();
+      await profile.click();
+      await expect(profile).toHaveAttribute('aria-current', 'page');
+      await expect(
+        page.getByRole('combobox', { name: 'Idioma' }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole('button', { name: 'Cerrar sesión' }),
+      ).toBeVisible();
+      await noOverflow(page);
+      await directory.click();
+      await expect(directory).toHaveAttribute('aria-current', 'page');
     }
     if (width === 1920) {
       const panel = page.getByRole('region', { name: 'Directorio' });
@@ -196,7 +210,7 @@ test('responsive matrix keeps portal routes and selection inside the viewport', 
       });
       expect(margins).toEqual({ left: 24, right: 24 });
     }
-    const filter = page.getByRole('combobox', { name: 'Estado' });
+    const filter = page.getByRole('combobox', { name: 'Estado', exact: true });
     await expect(filter).toHaveAttribute('aria-expanded', 'false');
     await filter.click();
     await expect(page.getByRole('listbox')).toBeVisible();
@@ -289,12 +303,10 @@ test('accessibility checks labels, keyboard and contrast', async ({
   await hide.click();
   await expect(password).toHaveAttribute('type', 'password');
   await signIn(page);
+  await seedCustomer(page, 'Cliente para accesibilidad');
   await page.goto('/components');
-  await expect(page).toHaveURL(/\/\?catalog=1#component-catalog$/);
-  const select = page.locator('#component-catalog').getByRole('combobox', {
-    name: 'Estado',
-    exact: true,
-  });
+  await expect(page).toHaveURL(/\/$/);
+  const select = page.getByRole('combobox', { name: 'Estado', exact: true });
   await expect(select).toHaveAttribute('aria-expanded', 'false');
   await select.click({ trial: true });
   await page.mouse.move(0, 0);
@@ -302,15 +314,13 @@ test('accessibility checks labels, keyboard and contrast', async ({
   await expect(select).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(select).toHaveAttribute('aria-expanded', 'true');
-  await page.keyboard.press('ArrowDown');
-  const blocked = page.getByRole('option', { name: 'Bloqueado', exact: true });
+  await page.keyboard.press('End');
+  const blocked = page.getByRole('option', { name: 'Bloqueados', exact: true });
   await expect(blocked).toHaveClass(/pointed/);
-  await page.keyboard.press('Enter');
-  await expect(select).toContainText('Bloqueado');
-  await page.keyboard.press('Enter');
   expect((await audit('[role=listbox]')).violations).toEqual([]);
   await page.keyboard.press('Escape');
   await expect(select).toBeFocused();
+  await expect(select).toHaveAttribute('aria-expanded', 'false');
   const enlarged = await page.context().newPage();
   try {
     await enlarged.setViewportSize({ width: 320, height: 568 });
@@ -371,10 +381,9 @@ test('browser telemetry sanitizes JavaScript errors before transmission', async 
   page,
 }) => {
   await signIn(page);
-  await expect(page.getByRole('combobox', { name: 'Estado' })).toHaveAttribute(
-    'aria-expanded',
-    'false',
-  );
+  await expect(
+    page.getByRole('combobox', { name: 'Estado', exact: true }),
+  ).toHaveAttribute('aria-expanded', 'false');
   let status = 0;
   for (let index = 0; index <= 64; index++) {
     const result = await page.request.post('/api/telemetry', {
@@ -447,7 +456,7 @@ test('informa desbordamiento en una vista táctil sin afectar el portal', async 
   }
 });
 
-test('visual catalog remains stable and uses local Candara', async ({
+test('visual directory remains stable and uses local Candara', async ({
   page,
   browserName,
 }) => {
@@ -471,6 +480,36 @@ test('visual catalog remains stable and uses local Candara', async ({
   }
   await signIn(page);
   await page.emulateMedia({ reducedMotion: 'reduce' });
+  const name = 'Referencia visual';
+  const email = 'directory-visual@example.com';
+  const id = await seedCustomer(page, name, email);
+  const timestamp = '2026-01-01T12:00:00Z';
+  await page.route(
+    (url) =>
+      url.pathname === '/api/customers' &&
+      url.searchParams.get('search') === name,
+    (route) =>
+      route.fulfill({
+        json: {
+          success: true,
+          data: [{ id, name, email, status: 'PENDING', created_at: timestamp }],
+          error: null,
+          meta: {
+            request_id: 'a'.repeat(32),
+            trace_id: null,
+            timestamp,
+            pagination: {
+              page: 1,
+              page_size: 25,
+              total_items: 1,
+              total_pages: 1,
+              has_next: false,
+              has_previous: false,
+            },
+          },
+        },
+      }),
+  );
   const assets: string[] = [];
   page.on('response', (response) => {
     if (response.url().includes('.ttf') && response.ok())
@@ -482,9 +521,16 @@ test('visual catalog remains stable and uses local Candara', async ({
     [1440, 900],
   ] as const) {
     await page.setViewportSize({ width, height });
-    await page.goto('/?catalog=1#component-catalog');
-    const catalog = page.locator('#component-catalog');
-    await expect(catalog).toHaveJSProperty('open', true);
+    await page.goto('/');
+    const search = page.getByRole('searchbox', { name: 'Buscar' });
+    await search.fill(name);
+    await search.blur();
+    const directory = page.getByRole('table', { name: 'Listado de clientes' });
+    await expect(directory.getByRole('rowheader')).toHaveText([name]);
+    await expect(directory.locator('time')).toHaveAttribute(
+      'datetime',
+      timestamp,
+    );
     expect(
       await page.evaluate(async () => {
         const faces = await Promise.all(
@@ -502,14 +548,14 @@ test('visual catalog remains stable and uses local Candara', async ({
         );
       }),
     ).toBe(true);
-    const icon = catalog.locator('.leading .material-icon.mail');
+    const icon = page.locator('.leading .material-icon.search');
     await expect(icon).toHaveAttribute('aria-hidden', 'true');
     await expect(icon).toHaveCSS('font-family', '"Material Symbols Outlined"');
     expect(
       await page.evaluate(async () => {
         const loaded = await document.fonts.load(
           '400 18px "Material Symbols Outlined"',
-          '\ue159',
+          '\uef7a',
         );
         return loaded.some((font) => font.status === 'loaded');
       }),
@@ -518,7 +564,7 @@ test('visual catalog remains stable and uses local Candara', async ({
       await expect(
         page.getByRole('progressbar', { name: 'Actividad del portal' }),
       ).toBeHidden();
-      await expect(catalog).toHaveScreenshot('components-' + width + '.png', {
+      await expect(directory).toHaveScreenshot('directory-' + width + '.png', {
         animations: 'disabled',
         maxDiffPixelRatio: 0.004,
       });

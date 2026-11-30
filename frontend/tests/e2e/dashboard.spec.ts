@@ -30,6 +30,7 @@ test('guards pages and JSON routes, rejects origins and expired sessions', async
 }) => {
   for (const path of [
     '/',
+    '/profile',
     '/customers/new',
     '/customers/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee/edit',
   ]) {
@@ -217,6 +218,30 @@ test('uses a private session and manages clients on a phone', async ({
     page.getByRole('navigation', { name: 'Paginación' }),
   ).toHaveCount(0);
   await expect(page.getByLabel('Nombre', { exact: true })).toHaveCount(0);
+  const openProfile = async (label = 'Perfil', menu = 'Abrir navegación') => {
+    await page.getByRole('button', { name: menu }).click();
+    await page.getByRole('link', { name: label }).click();
+  };
+  await openProfile();
+  await expect(page).toHaveURL(/\/profile$/);
+  await expect(
+    page.getByRole('heading', { name: 'Perfil', exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Cuenta' })).toContainText(
+    username,
+  );
+  await page.getByRole('combobox', { name: 'Idioma' }).click();
+  await page.getByRole('option', { name: 'English (MX)' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Profile', exact: true }),
+  ).toBeVisible();
+  await page.getByRole('combobox', { name: 'Language' }).click();
+  await page.getByRole('option', { name: 'Español (MX)' }).click();
+  await page.getByRole('button', { name: 'Abrir navegación' }).click();
+  await page.getByRole('link', { name: 'Directorio' }).click();
+  await expect(page.getByRole('button', { name: 'Cerrar sesión' })).toHaveCount(
+    0,
+  );
   await page.getByRole('link', { name: 'Nuevo cliente' }).click();
   await expect(page).toHaveURL(/\/customers\/new$/);
   for (const placeholder of ['Ej. Ana Pérez', 'Ej. ana@example.com']) {
@@ -237,16 +262,6 @@ test('uses a private session and manages clients on a phone', async ({
   await page.getByLabel('Nombre', { exact: true }).fill('María E2E');
   await page.getByLabel('Correo electrónico').fill('maria@ejemplo');
   await expect(register).toBeDisabled();
-  await page.getByRole('combobox', { name: 'Idioma' }).click();
-  await page.getByRole('option', { name: 'English (MX)' }).click();
-  await expect(
-    page.getByRole('heading', { name: 'New customer' }),
-  ).toBeVisible();
-  await expect(page.getByLabel('Name', { exact: true })).toHaveValue(
-    'María E2E',
-  );
-  await page.getByRole('combobox', { name: 'Language' }).click();
-  await page.getByRole('option', { name: 'Español (MX)' }).click();
   await page.getByLabel('Correo electrónico').fill('maria-e2e@example.com');
   await expect(register).toBeEnabled();
   let createRequests = 0;
@@ -256,21 +271,32 @@ test('uses a private session and manages clients on a phone', async ({
       if (route.request().method() === 'POST') {
         createRequests += 1;
         await expect(
-          page.getByRole('button', { name: 'Registrando…' }),
+          page.locator('main form button').filter({ hasText: 'Registrando…' }),
         ).toBeDisabled();
       }
       await route.continue();
     },
   );
-  await page.getByRole('button', { name: 'Registrar cliente' }).click();
+  const confirmation = page.getByRole('dialog', {
+    name: '¿Registrar este cliente?',
+  });
+  await register.click();
+  await expect(confirmation).toContainText('María E2E');
+  await expect(confirmation).toContainText('maria-e2e@example.com');
+  await confirmation.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(register).toBeFocused();
+  expect(createRequests).toBe(0);
+  await register.click();
+  await confirmation
+    .getByRole('button', { name: 'Confirmar registro' })
+    .click();
+  await expect(page).toHaveURL(/\/$/);
   const createdDialog = page.getByRole('dialog', {
     name: 'Operación completada',
   });
   await expect(createdDialog).toContainText('Cliente registrado.');
   await createdDialog.getByRole('button', { name: 'Cerrar' }).click();
-  await expect(register).toBeDisabled();
   expect(createRequests).toBe(1);
-  await page.getByRole('link', { name: 'Volver al directorio' }).click();
   await page.getByLabel('Buscar').fill('no coincide');
   await expect(page.getByRole('status')).toHaveText(
     'No se encontraron coincidencias.',
@@ -283,25 +309,30 @@ test('uses a private session and manages clients on a phone', async ({
   await page.getByLabel('Buscar').fill('maria-e2e');
   await page.getByRole('combobox', { name: 'Estado', exact: true }).click();
   await page.getByRole('option', { name: 'Pendientes', exact: true }).click();
-  await page.getByRole('link', { name: 'Ver detalle de María E2E' }).click();
-  await expect(
-    page.getByRole('radio', { name: 'Activo', exact: true }),
-  ).toHaveCount(0);
-  await page.getByRole('link', { name: 'Editar estado' }).click();
-  await expect(page).toHaveURL(/\/customers\/[^/]+\/edit$/);
-  const save = page.getByRole('button', { name: 'Guardar estado' });
+  const change = page.getByRole('combobox', {
+    name: 'Nuevo estado de María E2E',
+  });
+  const save = page.getByRole('button', {
+    name: 'Aplicar estado de María E2E',
+  });
   await expect(save).toBeDisabled();
-  await page.getByRole('radio', { name: 'Activo', exact: true }).check();
+  await change.selectOption('ACTIVE');
   await expect(save).toBeEnabled();
-  await page.getByRole('button', { name: 'Guardar estado' }).click();
+  await save.click();
   await page.getByRole('button', { name: 'Confirmar cambio' }).click();
   const saved = page.getByRole('dialog', { name: 'Operación completada' });
   await expect(saved).toContainText('Estado actualizado.');
   await saved.getByRole('button', { name: 'Cerrar' }).click();
-  await page.getByRole('link', { name: 'Volver al detalle' }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole('status')).toHaveText(
+    'No se encontraron coincidencias.',
+  );
+  await page.getByRole('button', { name: 'Limpiar filtros' }).click();
+  await page.getByRole('link', { name: 'Ver detalle de María E2E' }).click();
   await expect(
     page.locator('dd').getByText('Activo', { exact: true }),
   ).toBeVisible();
+  await openProfile();
   await page.getByRole('button', { name: 'Cerrar sesión' }).click();
   await expect(page).toHaveURL(/\/login$/);
   expect((await page.request.get('/api/customers')).status()).toBe(401);
@@ -342,11 +373,14 @@ test('envía el acceso, el alta y la edición sin JavaScript', async ({
     await page.getByRole('link', { name: 'Nuevo cliente' }).click();
     await page.getByLabel('Nombre', { exact: true }).fill('Ana sin JavaScript');
     await page.getByLabel('Correo electrónico').fill('ana-native@example.com');
+    await page
+      .getByRole('checkbox', { name: 'Confirmo el registro del cliente' })
+      .check();
     await page.getByRole('button', { name: 'Registrar cliente' }).click();
+    await expect(page).toHaveURL(/\/$/);
     const result = page.getByRole('dialog', { name: 'Operación completada' });
     await expect(result).toContainText('Cliente registrado.');
     await result.getByRole('link', { name: 'Cerrar' }).click();
-    await page.getByRole('link', { name: 'Volver al directorio' }).click();
     await page
       .getByRole('link', { name: 'Ver detalle de Ana sin JavaScript' })
       .click();
@@ -526,7 +560,8 @@ test('updates a second tab when customers are created or changed', async ({
   });
   expect(created.status()).toBe(201);
   const row = observer.getByRole('row', { name: /Cliente en tiempo real/ });
-  await expect(row.getByText('Pendiente')).toBeVisible();
+  const badge = row.locator('.badge');
+  await expect(badge).toHaveText('Pendiente');
   const reply: unknown = await created.json();
   const body =
     isRecord(reply) && reply.success === true ? reply.data : undefined;
@@ -538,7 +573,8 @@ test('updates a second tab when customers are created or changed', async ({
     data: { status: 'BLOCKED' },
   });
   expect(changed.status()).toBe(200);
-  await expect(row.getByText('Bloqueado')).toBeVisible();
+  await expect(badge).toHaveText('Bloqueado');
+  await expect(row.getByRole('combobox')).toHaveValue('BLOCKED');
   await observer.close();
 });
 
@@ -688,6 +724,27 @@ test('busca en servidor y cambia de página y tamaño', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 });
   await expect(navigation.getByText('Página 1 de 1')).toBeVisible();
   await expect(
-    navigation.getByRole('button', { name: 'Última página' }),
+    navigation.getByRole('button', { name: 'Anterior' }),
   ).toBeDisabled();
+  await expect(
+    navigation.getByRole('button', { name: 'Siguiente' }),
+  ).toBeDisabled();
+  const mobileSize = navigation.getByRole('combobox', {
+    name: 'Clientes por página',
+  });
+  await expect(mobileSize).toHaveCSS('min-block-size', '48px');
+  await mobileSize.click();
+  const options = navigation.getByRole('listbox');
+  await expect(options).toHaveCSS('position', 'static');
+  const next = navigation.getByRole('button', { name: 'Siguiente' });
+  await expect(next).toHaveCSS('min-height', '48px');
+  const bounds = await options.boundingBox();
+  const nextBounds = await next.boundingBox();
+  expect(bounds && nextBounds && bounds.y + bounds.height <= nextBounds.y).toBe(
+    true,
+  );
+  await options.getByRole('option', { name: '25', exact: true }).click();
+  await expect(navigation.getByText('Página 1 de 2')).toBeVisible();
+  await next.click();
+  await expect(navigation.getByText('Página 2 de 2')).toBeVisible();
 });

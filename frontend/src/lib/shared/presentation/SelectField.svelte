@@ -168,7 +168,7 @@
     aria-labelledby={id + '-label'}
     hidden={!open}
     class:above
-    style:max-block-size={available + 'px'}
+    style:--option-space={available + 'px'}
   >
     {#each options as item, index (item.value)}
       <li
@@ -321,7 +321,7 @@
     background: var(--surface);
     border: 1px solid var(--line);
     border-radius: var(--radius-panel);
-    max-height: min(40dvh, 14rem);
+    max-block-size: var(--option-space, min(40dvh, 14rem));
     overflow: auto;
   }
   ul.above {

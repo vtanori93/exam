@@ -4,5 +4,5 @@ import { redirect } from '@sveltejs/kit';
 
 export const load = ({ locals }: { locals: App.Locals }) => {
   requireIdentity(locals);
-  redirect(308, resolve('/(protected)') + '?catalog=1#component-catalog');
+  redirect(308, resolve('/(protected)'));
 };

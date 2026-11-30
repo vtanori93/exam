@@ -69,6 +69,9 @@ it('preserva la selección nativa al montar y ajusta la lista al espacio disponi
   await userEvent.keyboard('{ArrowUp}{Enter}');
   expect(select).toHaveBeenLastCalledWith('20');
   await control.click();
+  await userEvent.keyboard('{ArrowDown}{Escape}');
+  await expect.element(control).toHaveAttribute('aria-expanded', 'false');
+  await control.click();
   await control.click();
   await expect.element(control).toHaveAttribute('aria-expanded', 'false');
   await userEvent.keyboard('{Escape}x');

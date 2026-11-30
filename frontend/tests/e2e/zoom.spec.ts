@@ -104,11 +104,11 @@ test('zoom real de navegador al 400 % mantiene el acceso y el directorio', async
       expect(created.status()).toBe(201);
       await page.reload();
       await verifyReflow();
-      await page.getByRole('combobox', { name: 'Estado' }).click();
+      await page.getByRole('combobox', { name: 'Estado', exact: true }).click();
       await expect(page.getByRole('listbox')).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(
-        page.getByRole('combobox', { name: 'Estado' }),
+        page.getByRole('combobox', { name: 'Estado', exact: true }),
       ).toBeFocused();
     } finally {
       await context.close();

@@ -8,6 +8,7 @@
   import DetailPage from '../../../src/routes/(protected)/customers/[customer_id]/+page.svelte';
   import EditPage from '../../../src/routes/(protected)/customers/[customer_id]/edit/+page.svelte';
   import CreatePage from '../../../src/routes/(protected)/customers/new/+page.svelte';
+  import ProfilePage from '../../../src/routes/(protected)/profile/+page.svelte';
   import type { Locale } from '../../../src/lib/shared/i18n/locale';
   import type { View } from './route-view';
   import { readable, type Readable } from 'svelte/store';
@@ -50,6 +51,8 @@
         <EditPage {...view.props} />
       {:else if view.name === 'create'}
         <CreatePage {...view.props} />
+      {:else if view.name === 'profile'}
+        <ProfilePage {...view.props} />
       {/if}
     </ProtectedLayout>
   {/if}

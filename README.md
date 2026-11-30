@@ -122,7 +122,7 @@ Ejecuta los comandos `make` desde la raíz. Las compilaciones iniciales requiere
 
 El [contrato HTTP](backend/README.md#seguridad-y-contrato-http-vigente) usa una envoltura común para identidad y clientes. El directorio filtra y busca por nombre o correo en PostgreSQL y pagina en grupos de 25, 50, 75 o 100 registros. OAuth2, OpenAPI, las comprobaciones de salud y los WebSockets conservan sus protocolos. Consulta [la aceptación manual pendiente](docs/quality.md#aceptación-manual-y-datos-de-campo).
 
-El [sistema visual](docs/design.md) usa Candara local, controles propios y un catálogo protegido. El diseño responde a una matriz de diez tamaños CSS, con evidencia previa en Chromium, Firefox y WebKit emulados. Los dispositivos físicos y una evaluación integral de conformidad WCAG quedan sin verificar.
+El [sistema visual](docs/design.md) usa Candara local, controles propios y un Directorio con acciones por fila. El diseño responde a una matriz de diez tamaños CSS, con evidencia previa en Chromium, Firefox y WebKit emulados. Los dispositivos físicos y una evaluación integral de conformidad WCAG quedan sin verificar.
 
 La [canalización de observabilidad](docs/observability.md) conecta OpenTelemetry con Collector, Prometheus, Loki, Tempo y Grafana. El dashboard aprovisionado permite investigar solicitudes por `trace_id`. La evidencia previa incluye señales recibidas y continuidad ante caída del Collector.
 
@@ -132,7 +132,7 @@ La [canalización de observabilidad](docs/observability.md) conecta OpenTelemetr
 | JWT, sesión privada, cuotas y WebSocket | Implementado. OAuth2 distingue credenciales inválidas de expiración de sesión. La idempotencia de mutaciones queda pendiente. | Pruebas de JWT, cuota, origen y actualización entre pestañas registradas. |
 | Contrato uniforme y cliente HTTP | FastAPI y BFF comparten una envoltura. El cliente valida respuestas y cancela consultas de directorio obsoletas. | Smoke de contrato con OpenAPI y pruebas de integración. |
 | Paginación, búsqueda global e índices | Paginación y búsqueda ejecutadas en PostgreSQL. La migración garantiza unicidad de correo normalizado. | Migración y consulta inspeccionadas. Sin mediciones de rendimiento. |
-| Componentes y tipografía | Candara local, tabla, selector, radios, estados, paginador, tamaño de página y catálogo implementados. | 9 casos de UI registrados en macOS entre tres motores, y 3 referencias visuales comparadas en Docker. |
+| Componentes y tipografía | Candara local, tabla, selector, radios, estados, paginador, tamaño de página y acciones por fila. | 9 casos de UI registrados en macOS entre tres motores, y 3 referencias visuales comparadas en Docker. |
 | Arranque, persistencia y observabilidad | Implementado en Compose. Los dashboards se aprovisionan al arrancar y las señales llegan a destinos consultables. | Se registraron arranque, reinicio, rotación de contraseña, correlación y continuidad con el Collector detenido. |
 
 Más detalle en la [matriz de calidad](docs/quality.md). Esta revisión usa evidencia previa y comprobación documental.

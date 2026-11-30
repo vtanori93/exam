@@ -87,7 +87,9 @@
             {@const label = labels.get(detail.field)}
             <li>
               {#if label}<strong>{$t(label)}</strong>{/if}
-              <span>{$t(detail.message)}</span>
+              <span>
+                {detail.literal ? detail.message : $t(detail.message)}
+              </span>
             </li>
           {/each}
         </ul>

@@ -115,7 +115,7 @@ it('entrega la vigencia restante de una sesión y acota la ya vencida', async ()
   expect(await loadLayout(event)).toEqual({ identity, sessionRemainingMs: 0 });
 });
 
-it('conserva los enlaces al catálogo y protege su redirección al directorio', () => {
+it('conserva la ruta anterior y protege su redirección al directorio', () => {
   const { locals } = eventFor(
     new Request(origin + '/components'),
     '/(protected)/components',
@@ -127,7 +127,7 @@ it('conserva los enlaces al catálogo y protege su redirección al directorio', 
   expect(() => loadCatalog({ locals })).toThrow(
     expect.objectContaining({
       status: 308,
-      location: '/?catalog=1#component-catalog',
+      location: '/',
     }),
   );
 });
@@ -249,9 +249,17 @@ it('recorta los datos de alta y conserva los campos rechazados por el servidor',
   const submit = createActions.default;
   if (!submit) throw new Error('Falta la acción de alta.');
   const data = { name: ' Ana ', email: ' ana@example.test ' };
-  const event = createEvent(form(data));
+  const fields = { ...data, confirmed: 'true' };
+  const event = createEvent(form(fields));
   event.fetch.mockResolvedValueOnce(business(customer));
-  await expect(submit(event)).resolves.toMatchObject({ success: true });
+  await expect(submit(event)).rejects.toMatchObject({
+    status: 303,
+    location: '/',
+  });
+  expect(event.cookies.set).toHaveBeenCalledWith('customer_created', '1', {
+    path: '/',
+    maxAge: 60,
+  });
   expect(event.fetch).toHaveBeenCalledWith('/api/customers', {
     method: 'POST',
     body: JSON.stringify({ name: customer.name, email: customer.email }),
@@ -259,7 +267,7 @@ it('recorta los datos de alta y conserva los campos rechazados por el servidor',
     signal: abortSignal,
   });
 
-  const duplicate = createEvent(form(data));
+  const duplicate = createEvent(form(fields));
   duplicate.fetch.mockResolvedValueOnce(
     Response.json(
       {
@@ -281,6 +289,23 @@ it('recorta los datos de alta y conserva los campos rechazados por el servidor',
       success: false,
       errors: [{ field: 'email', message: 'Correo duplicado.' }],
     },
+  });
+  expect(duplicate.cookies.set).not.toHaveBeenCalled();
+});
+
+it('exige confirmación para guardar y consume el aviso en el directorio', async () => {
+  const incomplete = createEvent(form({ name: 'Ana', email: customer.email }));
+  await expect(createActions.default?.(incomplete)).resolves.toMatchObject({
+    status: 422,
+    data: { name: 'Ana', email: customer.email },
+  });
+  expect(incomplete.fetch).not.toHaveBeenCalled();
+  const list = directory();
+  list.cookies.get.mockReturnValueOnce('1');
+  list.fetch.mockResolvedValueOnce(business([customer], pagination));
+  await expect(loadDirectory(list)).resolves.toMatchObject({ created: true });
+  expect(list.cookies.delete).toHaveBeenCalledWith('customer_created', {
+    path: '/',
   });
 });
 

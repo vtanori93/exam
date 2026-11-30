@@ -1,7 +1,7 @@
 import type { SubmitFunction } from '$app/forms';
 import { tick } from 'svelte';
 import { fieldError, isRecord, RequestProblem } from './problem';
-import { useDialogs } from './dialog/controller';
+import { useDialogs, type DialogRequest } from './dialog/controller';
 import type { TaskOperation } from './browser-events';
 import { reportTask } from './presentation/browser-telemetry';
 import { errorDialog, feedbackDialog } from './dialog/errors';
@@ -12,7 +12,10 @@ interface Options {
   retryUntil?: () => number | undefined;
   reset?: boolean;
   clearPassword?: boolean;
-  confirm?: { title: string; message: string; accept: string };
+  confirm?: (
+    fields: FormData,
+  ) => Omit<Extract<DialogRequest, { kind: 'confirmation' }>, 'kind' | 'key'>;
+  onSaved?: () => void;
 }
 
 export function submission(
@@ -20,9 +23,10 @@ export function submission(
 ): SubmitFunction<Record<string, unknown>, Record<string, unknown>> {
   const dialogs = useDialogs();
   let sending = false;
+  let retryUntil = 0;
   return async ({ cancel, formElement, formData, submitter }) => {
     if (sending) return cancel();
-    const deadline = options.retryUntil?.() ?? 0;
+    const deadline = Math.max(retryUntil, options.retryUntil?.() ?? 0);
     if (deadline > Date.now()) {
       void dialogs.open(
         errorDialog(
@@ -70,7 +74,7 @@ export function submission(
     if (
       options.confirm &&
       (await dialogs.open({
-        ...options.confirm,
+        ...options.confirm(formData),
         kind: 'confirmation',
         key: options.operation,
       })) !== 'accepted'
@@ -78,6 +82,8 @@ export function submission(
       cancel();
       sending = false;
       options.setPending(false);
+      await tick();
+      submitter?.focus();
       return;
     }
     if (options.confirm) formData.set('confirmed', 'true');
@@ -101,22 +107,23 @@ export function submission(
           );
           return;
         }
-        await update({ reset: options.reset ?? false });
-        if (
-          result.type === 'success' &&
-          typeof result.data?.message === 'string'
-        )
-          await dialogs.open(feedbackDialog('success', result.data.message));
+        if (result.type === 'success' && options.onSaved) options.onSaved();
+        else await update({ reset: options.reset ?? false });
+        if (result.type === 'success') {
+          if (typeof result.data?.message === 'string')
+            await dialogs.open(feedbackDialog('success', result.data.message));
+        }
         if (result.type === 'failure') {
           const details = result.data;
           const requestId =
             isRecord(details) && typeof details.requestId === 'string'
               ? details.requestId
               : undefined;
-          const retryUntil =
+          const retryAfter =
             isRecord(details) && typeof details.retryUntil === 'number'
               ? details.retryUntil
               : undefined;
+          retryUntil = retryAfter ?? 0;
           await dialogs.open(
             errorDialog(
               options.operation,
@@ -126,7 +133,7 @@ export function submission(
                   isRecord(details) && Array.isArray(details.errors)
                     ? details.errors.filter(fieldError)
                     : [],
-                ...(retryUntil === undefined ? {} : { retryUntil }),
+                ...(retryAfter === undefined ? {} : { retryUntil: retryAfter }),
                 ...(requestId === undefined ? {} : { requestId }),
               }),
             ),
@@ -146,8 +153,17 @@ export function submission(
         sending = false;
         options.setPending(false);
         await tick();
-        if (submitter?.isConnected && document.activeElement === document.body)
-          submitter.focus();
+        if (
+          submitter?.isConnected &&
+          document.activeElement === document.body
+        ) {
+          const target = submitter.matches(':disabled')
+            ? formElement.querySelector<HTMLElement>(
+                ':is(input, select):enabled',
+              )
+            : submitter;
+          target?.focus();
+        }
       }
     };
   };

@@ -14,6 +14,7 @@
   import FormMessage from '#lib/shared/FormMessage.svelte';
   import { guardChanges } from '#lib/shared/dialog/navigation.ts';
   import { submission } from '#lib/shared/submission.ts';
+  import { confirmStatusChange } from '#lib/modules/customers/presentation/status-confirmation.ts';
   import { onMount } from 'svelte';
 
   const t = useTranslation();
@@ -41,12 +42,7 @@
     setPending: (value) => {
       pending = value;
     },
-    confirm: {
-      title: '¿Guardar el nuevo estado?',
-      message:
-        'El nuevo estado se aplicará a este cliente y aparecerá en el directorio.',
-      accept: 'Confirmar cambio',
-    },
+    confirm: confirmStatusChange,
   });
 </script>
 

@@ -81,6 +81,7 @@
   <button
     type="button"
     class="step"
+    class:boundary={icon === 'first_page' || icon === 'last_page'}
     aria-label={label}
     title={label}
     {disabled}
@@ -98,14 +99,16 @@
 >
   <div class="bar">
     <p class="range" aria-live="polite">{rangeLabel}</p>
-    <SelectField
-      label={$t('Clientes por página')}
-      value={String(size)}
-      {options}
-      variant="compact"
-      disabled={loading}
-      onSelect={changeSize}
-    />
+    <div class="page-size">
+      <SelectField
+        label={$t('Clientes por página')}
+        value={String(size)}
+        {options}
+        variant="compact"
+        disabled={loading}
+        onSelect={changeSize}
+      />
+    </div>
     <div class="navigation">
       {@render step($t('Primera página'), 1, startDisabled, 'first_page')}
       {@render step(
@@ -222,30 +225,38 @@
     display: block;
   }
   @container pager (max-width: 35rem) {
+    .bar {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      align-items: start;
+    }
+    .page-size :global(.select-field) {
+      display: grid;
+    }
+    .page-size :global(:is(.select-trigger, .native-select)) {
+      inline-size: 100%;
+      min-block-size: var(--control);
+    }
+    .page-size :global([role='listbox']) {
+      position: static;
+      max-block-size: none;
+    }
     .navigation {
-      flex: 1 1 100%;
-      justify-content: space-between;
+      --button-size: var(--control);
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      gap: var(--space-2);
+      margin-inline-start: 0;
     }
     .navigation .page-number,
+    .navigation .boundary,
     .gap {
       display: none;
     }
     .status {
       display: block;
-      flex: 1;
       text-align: center;
-    }
-  }
-  @container pager (max-width: 20rem) {
-    .bar {
-      align-items: start;
-    }
-    .range {
-      flex-basis: 100%;
-    }
-    .status {
-      order: -1;
-      flex: 1 1 100%;
+      white-space: normal;
     }
   }
 </style>

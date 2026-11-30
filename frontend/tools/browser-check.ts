@@ -17,7 +17,7 @@ const argsByMode = new Map([
   ['ui', ['tests/e2e/ui.spec.ts']],
   ['accessibility', ['--grep', 'accessibility']],
   ['responsive', ['--grep', 'responsive']],
-  ['visual', ['--grep', 'visual catalog']],
+  ['visual', ['--grep', 'visual directory']],
   ['zoom', ['tests/e2e/zoom.spec.ts']],
   ['all', ['--grep-invert', 'zoom real']],
 ]);

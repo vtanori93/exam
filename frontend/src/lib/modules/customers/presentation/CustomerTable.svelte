@@ -4,10 +4,14 @@
   import type { Customer } from '../domain/customer';
   import { formatDate } from './format';
   import StatusBadge from './StatusBadge.svelte';
+  import CustomerStatusCell from './CustomerStatusCell.svelte';
 
   const t = useTranslation();
   const locale = useLocale();
-  let { customers }: { customers: Customer[] } = $props();
+  let {
+    customers,
+    onStatusSaved,
+  }: { customers: Customer[]; onStatusSaved: () => void } = $props();
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex (La región permite desplazar la tabla con el teclado.) -->
@@ -36,6 +40,7 @@
         >
           {$t('Detalle')}
         </th>
+        <th scope="col" role="columnheader">{$t('Cambiar estado')}</th>
       </tr>
     </thead>
     <!-- svelte-ignore a11y_no_redundant_roles (Safari requiere el rol explícito en la cuadrícula móvil.) -->
@@ -67,6 +72,12 @@
             >
               {$t('Ver detalle')}
             </a>
+          </td>
+          <td role="cell">
+            <span class="card-label" aria-hidden="true">
+              {$t('Cambiar estado')}
+            </span>
+            <CustomerStatusCell {customer} onSaved={onStatusSaved} />
           </td>
         </tr>
       {/each}

@@ -17,7 +17,7 @@
 </PageHeading>
 
 <section id="directory">
-  <CustomerTable {customers} />
+  <CustomerTable {customers} onStatusSaved={() => {}} />
   <TextField
     name="email"
     label="Correo"

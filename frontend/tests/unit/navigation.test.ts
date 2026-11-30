@@ -109,6 +109,15 @@ it('utiliza los parámetros al descartar cambios y abrir otro cliente', async ()
   await vi.waitFor(() => expect(goto).toHaveBeenCalledWith('/customers/other'));
 });
 
+it('abre el perfil al descartar la edición de estado', async () => {
+  guardChanges(() => true, vi.fn());
+  const route = '/(protected)/profile';
+  vi.mocked(match).mockResolvedValue({ id: route, params: {} });
+  navigate(destination(route, '/profile'));
+  dialogs.finish('accepted');
+  await vi.waitFor(() => expect(goto).toHaveBeenCalledWith('/profile'));
+});
+
 it('recupera la navegación después de un fallo y asigna destinos externos', async () => {
   const assign = vi.fn();
   vi.stubGlobal('window', { location: { assign } });

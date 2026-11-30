@@ -42,6 +42,7 @@ export function guardChanges(
         } else if (
           route?.id === '/(protected)' ||
           route?.id === '/(protected)/components' ||
+          route?.id === '/(protected)/profile' ||
           route?.id === '/docs' ||
           route?.id === '/login'
         ) {

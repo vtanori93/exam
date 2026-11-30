@@ -5,8 +5,10 @@ import { customerApi } from '#lib/modules/customers/infrastructure/http.ts';
 import { RequestProblem } from '#lib/shared/problem.ts';
 import { expireSession } from '#lib/server/action.ts';
 import type { CustomerPage } from '#lib/modules/customers/domain/customer.ts';
+import { consumeCreatedNotice } from '#lib/modules/customers/presentation/created-notice.server.ts';
 
 interface DirectoryData {
+  created?: true;
   customers: {
     value: CustomerPage;
     status: number;
@@ -20,8 +22,12 @@ export const load = async ({
   cookies,
 }: Parameters<PageServerLoad>[0]): Promise<DirectoryData> => {
   requireIdentity(locals);
+  const notice = consumeCreatedNotice(cookies)
+    ? { created: true as const }
+    : {};
   try {
     return {
+      ...notice,
       customers: {
         value: await listCustomers(customerApi(fetch), {
           status: undefined,
@@ -37,6 +43,7 @@ export const load = async ({
     if (error instanceof RequestProblem && error.status === 401)
       expireSession(cookies);
     return {
+      ...notice,
       customers: {
         value: { items: [], total: 0 },
         status: error instanceof RequestProblem ? error.status : 503,

@@ -4,6 +4,7 @@
   import Button from '#lib/shared/presentation/Button.svelte';
   import FormMessage from '#lib/shared/FormMessage.svelte';
   import TextField from '#lib/shared/TextField.svelte';
+  import { formText } from '#lib/shared/form.ts';
   import { submission } from '#lib/shared/submission.ts';
   import {
     emailPattern,
@@ -26,6 +27,24 @@
       pending = value;
     },
     reset: true,
+    confirm: (fields) => ({
+      title: '¿Registrar este cliente?',
+      message:
+        'Revisa los datos del cliente antes de guardarlos en el directorio.',
+      accept: 'Confirmar registro',
+      details: [
+        {
+          field: 'name',
+          message: formText(fields, 'name').trim(),
+          literal: true,
+        },
+        {
+          field: 'email',
+          message: formText(fields, 'email').trim(),
+          literal: true,
+        },
+      ],
+    }),
   });
 </script>
 
@@ -78,6 +97,12 @@
             ?.message}
         />
       </div>
+      <noscript>
+        <label>
+          <input type="checkbox" name="confirmed" value="true" required />
+          {$t('Confirmo el registro del cliente')}
+        </label>
+      </noscript>
       <Button {pending} disabled={!valid}>
         {pending ? $t('Registrando…') : $t('Registrar cliente')}
       </Button>

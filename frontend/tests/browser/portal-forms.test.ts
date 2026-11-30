@@ -7,6 +7,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { writable } from 'svelte/store';
 import RouteView from '../unit/fixtures/RouteView.svelte';
 import type { View } from '../unit/fixtures/route-view';
+import type { Customer } from '../../src/lib/modules/customers/domain/customer';
 import { watchCustomerChanges } from '../../src/lib/modules/customers/infrastructure/events';
 
 vi.mock('$app/forms', () => ({ enhance: vi.fn() }));
@@ -463,7 +464,7 @@ it('redirige al login cuando vence la sesión al abrir el directorio', async () 
   );
 });
 
-function directoryReply(url: URL, items = [customer], total = 1) {
+function directoryReply(url: URL, items: Customer[] = [customer], total = 1) {
   const number = Number(url.searchParams.get('page') ?? 1);
   const size = Number(url.searchParams.get('page_size') ?? 25);
   const pages = Math.ceil(total / size);
@@ -651,8 +652,15 @@ it('conserva un alta pendiente y presenta los errores de campo devueltos por el 
   await page.getByPlaceholder('Ej. Ana Pérez').fill('Ana');
   await page.getByPlaceholder('Ej. ana@example.com').fill('ana@example.test');
   const { input, submit } = action();
-  const finish = await submit(input);
+  const accepted = submit(input);
+  const confirm = page.getByRole('dialog', {
+    name: '¿Registrar este cliente?',
+  });
+  await expect.element(confirm.getByText('ana@example.test')).toBeVisible();
+  await confirm.getByRole('button', { name: 'Confirmar registro' }).click();
+  const finish = await accepted;
   if (!finish) throw new Error('Falta el resultado del alta.');
+  expect(input.formData.get('confirmed')).toBe('true');
   await expect
     .element(page.getByRole('button', { name: 'Registrando…' }))
     .toBeDisabled();
@@ -708,80 +716,73 @@ it('conserva un alta pendiente y presenta los errores de campo devueltos por el 
     .toHaveAttribute('aria-invalid', 'true');
 });
 
-it('renderiza los estados del catálogo y recupera el foco después de cerrar la navegación', async () => {
+it('actualiza el estado desde la tabla y descarta un listado anterior al guardado', async () => {
+  const stale = Promise.withResolvers<Response>();
+  const respond = vi
+    .fn((url: URL) =>
+      Promise.resolve(directoryReply(url, [{ ...customer, status: 'ACTIVE' }])),
+    )
+    .mockReturnValueOnce(stale.promise);
+  directoryTransport(respond);
+  directory(0, undefined, 1);
+  const selector = page.getByRole('combobox', { name: 'Nuevo estado de Ana' });
+  const save = page.getByRole('button', { name: 'Aplicar estado de Ana' });
+  await expect.element(selector).toHaveValue('PENDING');
+  await expect.element(save).toBeDisabled();
+  await selector.selectOptions('ACTIVE');
+  await expect.element(save).toBeEnabled();
+  await selector.selectOptions('PENDING');
+  await expect.element(save).toBeDisabled();
+  await selector.selectOptions('ACTIVE');
+  refreshDirectory();
+
+  const { input, submit } = action();
+  input.submitter = input.formElement.querySelector('button[type="submit"]');
+  const accepted = submit(input);
+  const dialog = page.getByRole('dialog', {
+    name: '¿Guardar el nuevo estado?',
+  });
+  await dialog.getByRole('button', { name: 'Confirmar cambio' }).click();
+  const finish = await accepted;
+  if (!finish) throw new Error('Falta el resultado del cambio de estado.');
+  expect(input.formData.get('status')).toBe('ACTIVE');
+  expect(input.formData.get('confirmed')).toBe('true');
+  const update = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
+  const result = finish({
+    ...input,
+    result: {
+      type: 'success',
+      status: 200,
+      location: '/',
+    },
+    update,
+  });
+  await vi.waitFor(() => expect(respond).toHaveBeenCalledTimes(2));
+  stale.resolve(directoryReply(new URL('/api/customers', location.href)));
+  await result;
+  expect(update).not.toHaveBeenCalled();
+  await expect.element(selector).toHaveValue('ACTIVE');
+  await expect.element(save).toBeDisabled();
+  await vi.waitFor(() =>
+    expect(document.querySelector('tr .badge')?.textContent).toBe('Activo'),
+  );
+});
+
+it('presenta en el directorio la confirmación del alta', async () => {
+  const route = directoryRoute(0, undefined, 1);
+  open({
+    ...route,
+    props: { ...route.props, data: { ...route.props.data, created: true } },
+  });
+  const notice = page.getByRole('dialog', { name: 'Operación completada' });
+  await expect.element(notice.getByText('Cliente registrado.')).toBeVisible();
+  await notice.getByRole('button', { name: 'Cerrar' }).click();
+  await expect.element(page.getByRole('table')).toBeVisible();
+});
+
+it('recupera el foco después de cerrar la navegación móvil', async () => {
   await page.viewport(390, 844);
   directory(0, undefined, 0);
-  const catalog = page.getByText('Catálogo de componentes', { exact: true });
-  const email = page.getByRole('textbox', { name: 'Correo electrónico' });
-  await expect.element(email).not.toBeInTheDocument();
-  await catalog.click();
-  await expect.element(email).toBeVisible();
-  const selector = page.getByRole('combobox', { name: 'Estado', exact: true });
-  await selector.click();
-  await page.getByRole('option', { name: 'Bloqueado' }).click();
-  await expect.element(selector).toHaveFocus();
-  await expect
-    .element(selector.getByText('Bloqueado', { exact: true }))
-    .toBeVisible();
-  await selector.click();
-  await userEvent.keyboard('{ArrowDown}{Escape}');
-  await expect.element(selector).toHaveAttribute('aria-expanded', 'false');
-
-  const send = page.getByRole('button', { name: 'Probar envío' });
-  await expect.element(send).toBeDisabled();
-  const form = document.querySelector('main form');
-  if (!(form instanceof HTMLFormElement))
-    throw new Error('Falta el formulario de prueba.');
-  form.dispatchEvent(
-    new SubmitEvent('submit', { bubbles: true, cancelable: true }),
-  );
-  await email.fill('correo@ejemplo');
-  await expect.element(send).toBeDisabled();
-  await email.fill('correo@example.test');
-  await expect.element(send).toBeEnabled();
-  await expect
-    .element(page.getByRole('radio', { name: 'Bloqueado' }))
-    .toBeChecked();
-  await page.getByRole('radio', { name: 'Activo' }).click();
-  await expect
-    .element(selector.getByText('Activo', { exact: true }))
-    .toBeVisible();
-  await send.click();
-  await expect
-    .element(page.getByRole('button', { name: 'Procesando…' }))
-    .toBeDisabled();
-  form.dispatchEvent(
-    new SubmitEvent('submit', { bubbles: true, cancelable: true }),
-  );
-  const preview = page.getByRole('dialog', { name: 'Operación completada' });
-  await expect
-    .element(preview.getByText('La prueba terminó correctamente.'))
-    .toBeVisible();
-  await preview.getByRole('button', { name: 'Cerrar' }).click();
-  await page.getByRole('button', { name: 'Restablecer' }).click();
-  await expect.element(email).toHaveValue('');
-  await expect
-    .element(page.getByRole('radio', { name: 'Pendiente' }))
-    .toBeChecked();
-  await expect.element(send).toBeDisabled();
-
-  const successButton = page.getByRole('button', {
-    name: 'Mostrar mensaje de éxito',
-  });
-  await successButton.click();
-  const success = page.getByRole('dialog', { name: 'Operación completada' });
-  await expect
-    .element(success.getByText('El cliente fue registrado.', { exact: true }))
-    .toBeVisible();
-  await success.getByRole('button', { name: 'Cerrar' }).click();
-  await expect.element(successButton).toHaveFocus();
-  await page.getByRole('button', { name: 'Mostrar mensaje de error' }).click();
-  const failure = page.getByRole('alertdialog');
-  await expect
-    .element(failure.getByText('Ingresa un correo válido.', { exact: true }))
-    .toBeVisible();
-  await failure.getByRole('button', { name: 'Cerrar' }).click();
-
   const navigation = page.getByRole('button', { name: 'Abrir navegación' });
   await navigation.click();
   const dialog = page.getByRole('dialog', { name: 'Navegación principal' });
@@ -822,9 +823,13 @@ it('pliega la barra lateral con el teclado y restaura el menú sin perder el foc
   const expand = page.getByRole('button', { name: 'Expandir menú lateral' });
   await expect.element(expand).toHaveAttribute('aria-expanded', 'false');
   await expect.element(expand).toHaveFocus();
-  expect(document.getElementById(panelId)?.hidden).toBe(true);
+  expect(document.getElementById(panelId)?.contains(navigation.element())).toBe(
+    true,
+  );
   const directoryLink = navigation.getByRole('link', { name: 'Directorio' });
+  const profileLink = navigation.getByRole('link', { name: 'Perfil' });
   await expect.element(directoryLink).toBeVisible();
+  await expect.element(profileLink).toHaveAttribute('href', '/profile');
   expect(
     directoryLink.element().querySelector('.material-icon.group'),
   ).not.toBeNull();
@@ -836,6 +841,19 @@ it('pliega la barra lateral con el teclado y restaura el menú sin perder el foc
   await expect.element(toggle).toHaveFocus();
   await expect.element(directoryLink).toBeVisible();
   expect(width()).toBe(expandedWidth);
+});
+
+it('centraliza la cuenta y cambia el idioma desde el perfil', async () => {
+  open({ name: 'profile', props: { data: session, params: {} } });
+  await expect.element(page.getByText(session.identity.username)).toBeVisible();
+  await page.getByRole('combobox', { name: 'Idioma' }).click();
+  await page.getByRole('option', { name: 'English (MX)' }).click();
+  await expect
+    .element(page.getByRole('heading', { name: 'Profile' }))
+    .toBeVisible();
+  await expect
+    .element(page.getByRole('button', { name: 'Sign out' }))
+    .toBeVisible();
 });
 
 it('configura Swagger sin adjuntar la sesión del panel', async () => {

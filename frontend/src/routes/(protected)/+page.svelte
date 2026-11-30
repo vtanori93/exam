@@ -9,7 +9,6 @@
   import { watchCustomerChanges } from '#lib/modules/customers/infrastructure/events.ts';
   import { resolve } from '$app/paths';
   import { goto } from '$app/navigation';
-  import { page } from '$app/state';
   import type { PageProps } from './$types';
   import CustomerTable from '#lib/modules/customers/presentation/CustomerTable.svelte';
   import { listCustomers } from '#lib/modules/customers/application/queries.ts';
@@ -27,7 +26,7 @@
   import TextField from '#lib/shared/TextField.svelte';
   import { reportTask } from '#lib/shared/presentation/browser-telemetry.ts';
   import { RequestProblem, retryMessage } from '#lib/shared/problem.ts';
-  import ComponentCatalog from './ComponentCatalog.svelte';
+  import FormMessage from '#lib/shared/FormMessage.svelte';
 
   const t = useTranslation();
   const title = $derived($t('Clientes | Panel de clientes'));
@@ -84,7 +83,7 @@
     if (decision === 'accepted') loadList();
   }
 
-  function loadList(background = false) {
+  function loadList(background = false, supersede = false) {
     if (listRetryUntil > Date.now()) {
       if (!background)
         void showListError(
@@ -96,7 +95,7 @@
         );
       return;
     }
-    if (background && inFlight) return;
+    if (background && inFlight && !supersede) return;
     inFlight?.abort();
     const controller = new AbortController();
     inFlight = controller;
@@ -236,6 +235,13 @@
       </a>
     {/snippet}
   </PageHeading>
+  {#if data.created}
+    <FormMessage
+      message="Cliente registrado."
+      success
+      href={resolve('/(protected)')}
+    />
+  {/if}
   <section class="panel stack" aria-labelledby="directory">
     <h2 id="directory">{$t('Directorio')}</h2>
     {#if hasRows}<div class="toolbar">
@@ -272,7 +278,10 @@
           {$t('Reintentar consulta')}
         </Button>
       {:else if result.value.items.length}
-        <CustomerTable customers={result.value.items} />
+        <CustomerTable
+          customers={result.value.items}
+          onStatusSaved={() => loadList(true, true)}
+        />
       {:else}
         <p class="muted" role="status">
           {$t(
@@ -316,5 +325,4 @@
       />
     {/if}
   </section>
-  <ComponentCatalog expanded={page.url.searchParams.get('catalog') === '1'} />
 </main>

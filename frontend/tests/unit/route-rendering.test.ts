@@ -4,7 +4,6 @@ import RouteView from './fixtures/RouteView.svelte';
 
 const state = vi.hoisted(() => ({
   route: { id: '/(protected)' },
-  url: new URL('http://localhost/'),
   status: 404,
   error: { message: 'Internal diagnostic', requestId: 'synthetic-request' },
 }));
@@ -124,7 +123,8 @@ it.each([
     expect(body).toContain('aria-current="page"');
     expect(body).toContain('href="/customers/new"');
     expect(body).not.toContain('name="email"');
-    expect(body).toMatch(/method="POST" action="\/logout"/);
+    expect(body).toContain('href="/profile"');
+    expect(body).not.toContain('action="/logout"');
   },
 );
 
@@ -189,40 +189,39 @@ it('mantiene alta y edición en páginas separadas con respaldo HTML', () => {
   expect(body).not.toContain('name="email"');
 });
 
-it.each(['', '?catalog=1'])(
-  'presenta el catálogo en el directorio (%s)',
-  (search) => {
-    state.url.search = search;
-    try {
-      const { body } = render(RouteView, {
+it('renderiza el aviso de alta y el cambio de estado dentro del listado', () => {
+  const { body } = render(RouteView, {
+    props: {
+      view: {
+        name: 'customers',
         props: {
-          view: {
-            name: 'customers',
-            props: {
-              form: null,
-              params: {},
-              data: {
-                ...user,
-                customers: {
-                  value: { items: [], total: 0 },
-                  status: 0,
-                  retryUntil: undefined,
-                },
-              },
+          params: {},
+          form: null,
+          data: {
+            ...user,
+            created: true,
+            customers: {
+              value: { items: [customer], total: 1 },
+              status: 0,
+              retryUntil: undefined,
             },
           },
         },
-      });
-      const catalog = body.match(
-        /<details[^>]*id="component-catalog"[^>]*>/,
-      )?.[0];
-      expect(catalog).toBeDefined();
-      expect(catalog?.includes(' open')).toBe(Boolean(search));
-      expect(body).toMatch(/<summary[^>]*>Catálogo de componentes<\/summary>/);
-      expect(body).toContain('aria-current="page"');
-      expect(body).toContain('test@example.com');
-    } finally {
-      state.url.search = '';
-    }
-  },
-);
+      },
+    },
+  });
+  expect(body).toContain('Cliente registrado.');
+  expect(body).toContain('Cambiar estado');
+  expect(body).toContain(`action="/customers/${customer.id}/edit"`);
+  expect(body).toMatch(/<option[^>]*value="PENDING"[^>]*selected/);
+});
+
+it('renderiza la cuenta y el cierre de sesión en el perfil protegido', () => {
+  const { body, head } = render(RouteView, {
+    props: { view: { name: 'profile', props: { data: user, params: {} } } },
+  });
+  expect(head).toContain('Perfil | Nexo Clientes');
+  expect(body).toContain(user.identity.username);
+  expect(body).toMatch(/method="POST" action="\/logout"/);
+  expect(body).toContain('Idioma');
+});

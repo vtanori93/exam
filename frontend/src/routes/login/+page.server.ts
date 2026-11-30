@@ -1,5 +1,5 @@
 import { applyRetryAfter } from '#lib/server/action.ts';
-import { formText } from '#lib/server/form.ts';
+import { formText } from '#lib/shared/form.ts';
 import { fail, redirect, type ActionFailure } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { login } from '#lib/modules/auth/application/commands.ts';

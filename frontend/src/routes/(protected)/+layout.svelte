@@ -1,9 +1,9 @@
 <script lang="ts">
   import NavigationDrawer from '#lib/shared/presentation/NavigationDrawer.svelte';
-  import LanguageSwitch from '#lib/shared/i18n/LanguageSwitch.svelte';
   import { useTranslation } from '#lib/shared/i18n/context.ts';
-  import Button from '#lib/shared/presentation/Button.svelte';
-  import MaterialIcon from '#lib/shared/presentation/MaterialIcon.svelte';
+  import MaterialIcon, {
+    type MaterialIconName,
+  } from '#lib/shared/presentation/MaterialIcon.svelte';
   import { scheduleSessionExpiry } from '#lib/modules/auth/presentation/session-expiry.ts';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
@@ -12,7 +12,7 @@
   import type { LayoutProps } from './$types';
 
   const t = useTranslation();
-  const sidebarFooterId = $props.id();
+  const sidebarNavigationId = $props.id();
   let { data, children }: LayoutProps = $props();
   let enhanced = $state(false);
   let collapsed = $state(false);
@@ -41,36 +41,35 @@
   </a>
 {/snippet}
 
-{#snippet logout()}
-  <form method="POST" action="/logout">
-    <Button variant="secondary">{$t('Cerrar sesión')}</Button>
-  </form>
+{#snippet navLink(
+  route: '/(protected)' | '/(protected)/profile',
+  label: string,
+  icon: MaterialIconName,
+)}
+  <a
+    class="nav-link"
+    href={resolve(route)}
+    aria-label={$t(label)}
+    title={$t(label)}
+    aria-current={page.route.id === route ? 'page' : undefined}
+  >
+    <MaterialIcon name={icon} />
+    <span class="nav-label">{$t(label)}</span>
+  </a>
 {/snippet}
 
 {#snippet links()}
   <nav class="menu-links" aria-label={$t('Navegación principal')}>
-    <a
-      class="nav-link"
-      href={resolve('/(protected)')}
-      aria-label={$t('Directorio')}
-      title={$t('Directorio')}
-      aria-current={page.route.id === '/(protected)' ? 'page' : undefined}
-    >
-      <MaterialIcon name="group" />
-      <span class="nav-label">{$t('Directorio')}</span>
-    </a>
+    {@render navLink('/(protected)', 'Directorio', 'group')}
+    {@render navLink('/(protected)/profile', 'Perfil', 'person')}
   </nav>
 {/snippet}
 
 <div class="portal" class:collapsed>
   <header class="mobile-bar">
-    <NavigationDrawer {brand} {links} />
     {@render brand()}
+    <NavigationDrawer {brand} {links} />
     <noscript>{@render links()}</noscript>
-    <div class="mobile-actions">
-      {@render logout()}
-      <LanguageSwitch compact />
-    </div>
   </header>
   <aside class="sidebar">
     <div class="sidebar-heading">
@@ -81,7 +80,7 @@
         aria-label={toggleLabel}
         title={toggleLabel}
         aria-expanded={!collapsed}
-        aria-controls={sidebarFooterId}
+        aria-controls={sidebarNavigationId}
         disabled={!enhanced}
         onclick={() => {
           collapsed = !collapsed;
@@ -90,16 +89,8 @@
         <MaterialIcon name={collapsed ? 'chevron_right' : 'chevron_left'} />
       </button>
     </div>
-    {@render links()}
-    <div id={sidebarFooterId} class="sidebar-footer" hidden={collapsed}>
-      <div class="account">
-        <span class="avatar" aria-hidden="true">
-          {data.identity.username.slice(0, 1).toUpperCase()}
-        </span>
-        <strong>{data.identity.username}</strong>
-      </div>
-      <LanguageSwitch />
-      {@render logout()}
+    <div id={sidebarNavigationId}>
+      {@render links()}
     </div>
   </aside>
 
@@ -113,22 +104,21 @@
     color: var(--nav-text);
   }
   .mobile-bar {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: calc(var(--layer-menu) + 1);
     display: flex;
     flex-wrap: wrap;
     align-items: center;
+    justify-content: space-between;
     gap: var(--space-2) var(--space-3);
     padding: var(--space-5);
     border-block-end: 1px solid var(--glass-line);
   }
-  .mobile-actions,
-  .account {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-  }
-  .mobile-actions {
-    flex-wrap: wrap;
-    margin-inline-start: auto;
+  @media (max-width: 57.99rem) {
+    :global(html:has(.mobile-bar)) {
+      scroll-padding-block-start: calc(var(--control) + 2 * var(--space-5));
+    }
   }
   .brand,
   .menu-links a {
@@ -137,8 +127,7 @@
   .sidebar {
     display: none;
   }
-  .menu-links,
-  .sidebar-footer:not([hidden]) {
+  .menu-links {
     display: grid;
     gap: var(--space-2);
   }
@@ -184,30 +173,6 @@
     .collapsed .sidebar .nav-link {
       justify-content: center;
       padding-inline: 0;
-    }
-    .sidebar-footer {
-      margin-block-start: auto;
-      padding-block-start: var(--space-3);
-      border-block-start: 1px solid var(--glass-line);
-    }
-    .sidebar-footer form :global(button) {
-      inline-size: 100%;
-    }
-    .account {
-      padding: var(--space-2);
-      border-radius: var(--radius-control);
-      background: var(--nav-hover);
-      overflow-wrap: anywhere;
-    }
-    .avatar {
-      display: grid;
-      place-items: center;
-      inline-size: 2rem;
-      block-size: 2rem;
-      flex: none;
-      border-radius: 50%;
-      background: var(--accent-gradient);
-      font-weight: 700;
     }
   }
 </style>

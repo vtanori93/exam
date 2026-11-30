@@ -1,4 +1,4 @@
-import { formText } from '#lib/server/form.ts';
+import { formText } from '#lib/shared/form.ts';
 import { requireIdentity } from '#lib/modules/auth/presentation/guard.server.ts';
 import { updateStatus } from '#lib/modules/customers/application/commands.ts';
 import { isStatus } from '#lib/modules/customers/domain/customer.ts';

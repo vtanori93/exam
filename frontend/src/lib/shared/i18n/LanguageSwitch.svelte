@@ -7,7 +7,10 @@
 
   import { useTranslation } from './context.ts';
 
-  let { compact = false }: { compact?: boolean } = $props();
+  let {
+    compact = false,
+    showOptions = false,
+  }: { compact?: boolean; showOptions?: boolean } = $props();
   const t = useTranslation();
   const locale = useLocale();
   const target = $derived<Locale>($locale === 'es-MX' ? 'en-MX' : 'es-MX');
@@ -35,14 +38,14 @@
   }
 </script>
 
-{#if compact}
+{#if compact || showOptions}
   <SelectField
     label={$t('Idioma')}
     value={$locale}
     {options}
-    variant="compact"
-    tone="dark"
-    hideLabel
+    variant={compact ? 'compact' : 'default'}
+    tone={compact ? 'dark' : 'light'}
+    hideLabel={compact}
     onSelect={change}
   >
     {#snippet leading(value)}

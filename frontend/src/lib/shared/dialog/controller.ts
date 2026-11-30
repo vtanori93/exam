@@ -5,7 +5,7 @@ interface Copy {
   key: string;
   title: string;
   message: string;
-  details?: readonly { field: string; message: string }[];
+  details?: readonly { field: string; message: string; literal?: true }[];
 }
 
 export type DialogRequest =

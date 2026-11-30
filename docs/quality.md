@@ -57,7 +57,7 @@ La puerta global ejecuta Playwright con la matriz responsive, axe-core, tres ref
 
 | Requisito | Implementación | Verificación |
 | --- | --- | --- |
-| Candara local y componentes | TTF locales, tokens, selector accesible, radios y catálogo | Carga de fuente local, teclado, axe-core y comparación visual. |
+| Candara local y componentes | TTF locales, tokens, selectores accesibles, radios y controles del Directorio | Carga de fuente local, teclado, axe-core y comparación visual. |
 | Responsive | Distribución fluida, tabla contenida y paneles adaptables | Diez tamaños CSS y flujos de cambio de estado en tres grupos. |
 | Correlación, privacidad y alertas | SDK de BFF y Python, instrumentación SQL, OTLP, Prometheus, Loki, Tempo y Grafana | Consultas directas a destinos, evento de navegador en Playwright, evaluación con promtool y detención controlada del Collector. |
 
