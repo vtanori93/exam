@@ -116,7 +116,7 @@ Ejecuta los comandos `make` desde la raíz. Las compilaciones iniciales requiere
 | `make test`, `make smoke`, `make e2e` | Pruebas de backend y unitarias con configuración local, smoke con servicios activos y navegador en un proyecto Compose temporal, respectivamente. E2E limpia su propio entorno. | 11 pruebas de backend, 5 de Vitest, smoke y 13 de Playwright registrados. |
 | `make quality-ui`, `make quality-accessibility`, `make test-responsive`, `make test-visual` | Usan Playwright en un entorno temporal. La comparación visual requiere las referencias versionadas. | Lógica incluida en la ejecución E2E registrada. Recetas individuales inspeccionadas. |
 | `make observability-check` | Requiere portal y observabilidad activos en un entorno autorizado para interrupciones. Consulta las tres señales, evalúa alertas y detiene y restaura el Collector. | Correlación, alertas y continuidad registradas. |
-| `make quality` | Ejecuta la puerta completa tras `make up-observability`. Requiere acceso a los registros de dependencias. [CI](.github/workflows/quality.yaml) usa este comando tras iniciar Compose con credenciales sintéticas. | Ejecución previa satisfactoria en Docker local. CI hospedado sin verificar en esta revisión. |
+| `make quality` | Ejecuta la puerta completa de publicación local tras `make up-observability`. Requiere acceso a los registros de dependencias. | Ejecución previa satisfactoria en Docker local. |
 
 ## Contratos, experiencia y estado observado
 
@@ -149,7 +149,7 @@ Los archivos activos son `backend/.env` y `frontend/.env`. El entorno del proces
 | `make typecheck` | Mypy estricto, Svelte Check y TypeScript, incluidas herramientas y pruebas. |
 | `make quality` | Estilo, tipos, compilación, arquitectura, dependencias, seguridad, pruebas, smoke, observabilidad y navegador. |
 
-CI usa `PORTAL_ISOLATED=1` e inyecta valores sintéticos mediante el proceso. Las pruebas de navegador crean un proyecto Compose temporal con sus propios volúmenes. La compilación de imágenes puede ejecutarse sin archivos locales ni credenciales de la aplicación.
+La validación aislada usa `PORTAL_ISOLATED=1` e inyecta valores sintéticos mediante el proceso. Las pruebas de navegador crean un proyecto Compose temporal con sus propios volúmenes. La compilación de imágenes puede ejecutarse sin archivos locales ni credenciales de la aplicación.
 
 ## Interacción y calidad de UX
 

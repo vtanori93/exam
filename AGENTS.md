@@ -9,7 +9,7 @@ Usa los assessments de Backend Python/FastAPI y Frontend Svelte/SvelteKit cuando
 - Operación y arquitectura: [README](README.md), [arquitectura](docs/architecture.md), [Makefile](Makefile), [Compose](compose.yaml), [valores predeterminados](scripts/environment.py). Lee los valores predeterminados y los esquemas de configuración para conocer las variables. Mantén los secretos de `.env` fuera de tus entregables.
 - Backend: [README](backend/README.md), [manifiesto](backend/pyproject.toml), [lockfile](backend/uv.lock), [Dockerfile](backend/Dockerfile), [módulos](backend/src/backend/modules/), [composición](backend/src/backend/composition.py), [aplicación FastAPI](backend/src/backend/main.py) y [migraciones](backend/migrations/).
 - Frontend: [README](frontend/README.md), [manifiesto](frontend/package.json), [lockfile](frontend/package-lock.json), [Dockerfile](frontend/Dockerfile), [tipos estrictos](frontend/tsconfig.json), [módulos](frontend/src/lib/modules/), [rutas](frontend/src/routes/) y [adaptadores del BFF](frontend/src/lib/server/).
-- Controles: [pruebas del backend](backend/tests/), [pruebas del frontend](frontend/tests/), [CI](.github/workflows/quality.yaml), [calidad](docs/quality.md), [diseño](docs/design.md) y [observabilidad](docs/observability.md).
+- Controles: [pruebas del backend](backend/tests/), [pruebas del frontend](frontend/tests/), [calidad](docs/quality.md), [diseño](docs/design.md) y [observabilidad](docs/observability.md).
 
 ## Organización y arquitectura
 
@@ -91,7 +91,7 @@ Propaga señales de cancelación, cancela solicitudes obsoletas y descarta respu
 - Usa Candara local en los pesos 400 y 700, con respaldo, `font-display` y tokens tipográficos. Conserva el sistema de [tokens y componentes compartidos](frontend/src/lib/shared/presentation/) y el catálogo protegido `/components`. Usa controles propios tipados para entradas y contraseña, búsqueda, selectores, radios, tablas, botones, paginadores y tamaños de página. Las primitivas headless son válidas con presentación propia. Usa calendarios y diálogos cuando tengan un flujo real. Distingue fechas civiles de timestamps UTC y mantiene `created_at` como dato del servidor.
 - Centraliza estados de foco, selección, solo lectura, deshabilitado, carga, validación, éxito y error según cada control. Conserva etiquetas, teclado, retorno de foco y objetivo WCAG 2.2 AA. El paginador se basa en metadatos reales. Comprueba flujos a 320, 360, 390, 768, 820, 1024, 1280, 1440 y 1920 px CSS, incluyendo orientación, teclado virtual, zoom, controles abiertos, textos largos y ausencia de desbordamiento global.
 - Conserva OpenAPI canónico en FastAPI y Swagger funcional en ambos proyectos. Extiende el contrato del BFF con sus operaciones exclusivas, como `POST /api/telemetry`. Verifica **Authorize** y **Try it out**. Respeta los formatos propios de OAuth2 y OpenAPI.
-- `make up` arranca el portal y aplica las migraciones. `./scripts/create_user.py` crea `support@support.mx` sin solicitar datos y lee la contraseña de `.support-password`, que permanece fuera de Git. Para otra cuenta usa `--email`. El alta exige un correo válido y una contraseña de 8 a 128 caracteres con mayúscula, minúscula, número y carácter especial. El servidor guarda solo el hash Argon2id. CI usa un archivo de contraseña externo.
+- `make up` arranca el portal y aplica las migraciones. `./scripts/create_user.py` crea `support@support.mx` sin solicitar datos y lee la contraseña de `.support-password`, que permanece fuera de Git. Para otra cuenta usa `--email`. El alta exige un correo válido y una contraseña de 8 a 128 caracteres con mayúscula, minúscula, número y carácter especial. El servidor guarda solo el hash Argon2id. La validación aislada usa un archivo de contraseña externo.
 - Mantén [configuración de observabilidad](infrastructure/observability/) versionada con Collector, Prometheus, Loki, Tempo y Grafana. La instrumentación pertenece a infraestructura y composición. Correlaciona logs, métricas y trazas BFF/API/SQL. Sanitiza eventos del navegador y centraliza redacción, cardinalidad, colas y retención. Aprovisiona dashboards y permite operar el portal cuando la telemetría falla. Consulta la [guía de observabilidad](docs/observability.md) para investigar y probar señales.
 
 ## Flujo de trabajo y calidad
@@ -103,13 +103,13 @@ Propaga señales de cancelación, cancela solicitudes obsoletas y descarta respu
 
 ### GitFlow, commits y publicación obligatorios
 
-1. Antes de editar por cada solicitud nueva, crea una rama de trabajo desde la base aplicable y conserva los cambios existentes del usuario. Usa `feature/<tema>` para trabajo que integra en `develop`, `release/<versión>` para preparar una entrega y `hotfix/<tema>` para corregir una entrega en `master`. Integra el proyecto terminado en `master` mediante un PR y sincroniza las entregas y correcciones de vuelta en `develop`.
+1. Antes de editar por cada solicitud nueva, crea una rama de trabajo desde la base aplicable y conserva los cambios existentes del usuario. Usa `feature/<tema>` para trabajo que integra en `develop`, `release/<versión>` para preparar una entrega y `hotfix/<tema>` para corregir una entrega en `master`. Integra el proyecto terminado en `master`. Sincroniza las entregas y correcciones con `develop` cuando esa rama exista.
 2. Usa Conventional Commits con el formato `tipo(alcance): descripción` en el encabezado. Usa `feat` para funcionalidad, `fix` para correcciones, `docs` para documentación, `test` para pruebas, `refactor` para reorganización, `perf` para mejoras de rendimiento, `ci` para automatización y `chore` para configuración o mantenimiento. Ejemplo de alta inicial en Git, `chore(repo): registra la configuración inicial del portal`.
 3. Documenta cada cambio que vaya a Git. El commit explica qué cambió, por qué y qué se verificó. La documentación afectada refleja el comportamiento y el PR resume el alcance, los resultados reales de los controles y las limitaciones relevantes. Mantén secretos, archivos `.env` y reportes generados fuera del commit.
 4. Publica solo cuando el usuario pida subir los cambios. Antes del primer push y de cualquier actualización del PR, ejecuta `make --keep-going lint-frontend typecheck quality-env quality` sobre el contenido final en un entorno local autorizado. Todos los controles deben terminar con código cero. Cualquier fallo bloquea el push, la apertura del PR y el merge hasta corregir el hallazgo y repetir los controles. Un commit puede conservarse localmente mientras la publicación esté bloqueada.
-5. Con calidad local aprobada y autorización del usuario, sube la rama de trabajo y espera el resultado satisfactorio de GitHub Actions sobre ese commit antes de abrir el PR. Comprueba luego los checks obligatorios sobre el PR. Solo fusiona mediante el PR cuando todos pasen para su revisión vigente y el usuario haya autorizado el merge. Mantén los cambios en la rama de trabajo si falta una rama base remota para abrir el PR.
+5. Con calidad local aprobada y autorización del usuario, publica mediante un PR como flujo habitual. Cumple las reglas de protección del repositorio y los checks obligatorios que estén configurados. Si el usuario autoriza expresamente la integración directa, integra en `master` mediante avance rápido cuando su historial lo permita. Mantén los cambios en la rama de trabajo si falta la rama base remota o el repositorio rechaza la integración.
 
-[Flujo de CI y evidencia](docs/quality.md#gitflow-y-github-actions)
+[Flujo de publicación y evidencia](docs/quality.md#gitflow-y-validación-local)
 
 ### Comandos definidos en el repositorio
 
@@ -141,7 +141,7 @@ El umbral de jscpd es 0 % en `backend/src` y `frontend/src`, con bloques de al m
 
 Mantén exactamente dos archivos dotenv activos, `backend/.env` y `frontend/.env`. Las variables del proceso tienen precedencia. Usa el wrapper de Compose desde Make para cargar ambos de forma explícita y proyectar solo las claves de cada servicio. Coloca las lecturas de entorno en los adaptadores de configuración y arranque. Mantén privadas las variables del BFF.
 
-Escribe código propio con tipos estrictos. Valida los datos externos antes de usarlos. Ejecuta `make lint-frontend`, `make typecheck`, `make quality-env` y `make quality` sobre el cambio final. CI inyecta configuración sintética con `PORTAL_ISOLATED=1`.
+Escribe código propio con tipos estrictos. Valida los datos externos antes de usarlos. Ejecuta `make lint-frontend`, `make typecheck`, `make quality-env` y `make quality` sobre el cambio final. La validación aislada inyecta configuración sintética con `PORTAL_ISOLATED=1`.
 
 ## Diálogos y experiencia
 

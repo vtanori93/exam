@@ -1,6 +1,6 @@
 # Calidad y aceptación
 
-Ejecuta `make up-observability`, crea la cuenta de soporte con `./scripts/create_user.py` y ejecuta `make quality`. El alta local usa el archivo privado `.support-password`. GitHub Actions prepara un entorno aislado y crea su propia cuenta con `--email` y `--password-file`. Cada verificación propaga su código de salida.
+Ejecuta `make up-observability`, crea la cuenta de soporte con `./scripts/create_user.py` y ejecuta `make quality`. El alta local usa el archivo privado `.support-password`. En un entorno aislado, crea una cuenta sintética con `--email` y `--password-file`. Cada verificación propaga su código de salida.
 
 [backend/tools](../backend/tools/) contiene los controles en Python de arquitectura y dependencias, la lista de Vulture y la prueba de arranque. [frontend/tools](../frontend/tools/) contiene las configuraciones de calidad del frontend y sus verificaciones de navegador, interfaz y observabilidad. [scripts/check_environment.py](../scripts/check_environment.py) comprueba el contrato de entorno compartido por Compose y ambos proyectos.
 
@@ -16,20 +16,19 @@ Ejecuta `make up-observability`, crea la cuenta de soporte con `./scripts/create
 | Vulnerabilidades | pip-audit falla ante cualquier hallazgo o dependencia sin auditar y usa todas las versiones de PyPI del lockfile, más uv de construcción. npm audit incluye dependencias de desarrollo y falla desde severidad baja. Los auditores dependen de sus registros de avisos y del acceso a red. |
 | Versiones nuevas | `npm outdated` y la información oficial de PyPI sirven para mantenimiento. Una versión posterior se evalúa por separado de deprecaciones y vulnerabilidades. |
 
-## GitFlow y GitHub Actions
+## GitFlow y validación local
 
-El [flujo Calidad](../.github/workflows/quality.yaml) aplica los mismos objetivos de Make en un proyecto Compose aislado con credenciales sintéticas. Ejecuta todos los controles independientes aunque uno falle y conserva el código de error del conjunto.
+La publicación depende de la validación local. Ejecuta `make --keep-going lint-frontend typecheck quality-env quality` sobre la revisión final en un entorno autorizado. `--keep-going` ejecuta los controles independientes aunque uno falle y conserva el código de error del conjunto.
 
-| Rama o evento | Validación |
+| Rama | Integración |
 | --- | --- |
-| `feature/*` | El push ejecuta calidad. El pull request de integración normalmente apunta a `develop`. |
-| `develop` | El push y los pull requests de integración ejecutan calidad. |
-| `release/*` | Los pushes y pull requests de preparación ejecutan calidad. Integra la entrega en `master` y sincroniza `develop`. |
-| `hotfix/*` | Los pushes y pull requests de corrección ejecutan calidad. Integra la corrección en `master` y sincroniza `develop`. |
-| `master` | Destino final de integración. El push, los pull requests y la cola de fusión ejecutan calidad. |
-| `main` | Ejecuta calidad para las ramas existentes durante la transición. |
+| `feature/*` | Los PR de funcionalidad normalmente apuntan a `develop`. |
+| `develop` | Recibe funcionalidades y sincroniza las entregas cuando existe. |
+| `release/*` | Prepara una entrega para `master`. |
+| `hotfix/*` | Prepara una corrección para `master`. |
+| `master` | Destino final de integración. |
 
-[Las reglas de publicación](../AGENTS.md#gitflow-commits-y-publicación-obligatorios) exigen aprobar la puerta local antes del push, aprobar Actions en la rama antes de abrir el PR y aprobar los checks del PR antes de fusionar. Configura `quality` como check obligatorio en las reglas de protección de las ramas de integración. GitHub permite lanzar el flujo manualmente desde **Actions**. [Eventos de GitHub Actions](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows)
+[Las reglas de publicación](../AGENTS.md#gitflow-commits-y-publicación-obligatorios) exigen aprobar la puerta local antes del push. Documenta los resultados en el PR o, cuando se autorice un avance rápido directo a `master`, en el commit. Cumple las reglas de protección que tenga configuradas el repositorio remoto.
 
 ## Convenciones y rendimiento
 
