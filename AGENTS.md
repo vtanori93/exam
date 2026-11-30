@@ -101,15 +101,15 @@ Propaga señales de cancelación, cancela solicitudes obsoletas y descarta respu
 3. Ejecuta los controles pertinentes en un entorno autorizado. Para el contrato objetivo, cubre errores, sanitización, estados HTTP, OAuth2, doble envoltura, cancelación, respuesta obsoleta, tamaños de página, vacío, fuera de rango y componentes con teclado. Valida paginación e índices con datos de prueba representativos.
 4. Actualiza la documentación afectada y reporta qué se ejecutó, con resultado, y qué queda pendiente. Conserva evidencia para cobertura, rendimiento y accesibilidad. Exige resultados reales y corrige fallos sin ocultarlos ni desactivar controles para aprobar.
 
-### GitFlow, commits y publicación obligatorios
+### Trabajo directo en master y publicación
 
-1. Conserva los cambios existentes del usuario. Las ramas de trabajo son locales y parten de `master` o de una entrega pendiente. `master` es el destino de integración y la única rama que se publica para las entregas del portal.
+1. Conserva los cambios existentes del usuario. Usa exclusivamente la rama existente `master` para preparar, registrar y publicar todos los cambios.
 2. Usa Conventional Commits con el formato `tipo(alcance): descripción` en el encabezado. Usa `feat` para funcionalidad, `fix` para correcciones, `docs` para documentación, `test` para pruebas, `refactor` para reorganización, `perf` para mejoras de rendimiento, `ci` para automatización y `chore` para configuración o mantenimiento. Ejemplo de alta inicial en Git, `chore(repo): registra la configuración inicial del portal`.
-3. Documenta cada cambio que vaya a Git. El commit explica qué cambió, por qué y qué se verificó. La documentación afectada refleja el comportamiento y el PR resume el alcance, los resultados reales de los controles y las limitaciones relevantes. Mantén secretos, archivos `.env` y reportes generados fuera del commit.
-4. Publica solo cuando el usuario pida subir los cambios. Antes del primer push y de cualquier actualización del PR, ejecuta `make --keep-going lint-frontend typecheck quality-env quality` sobre el contenido final en un entorno local autorizado. Todos los controles deben terminar con código cero. Cualquier fallo bloquea el push, la apertura del PR y el merge hasta corregir el hallazgo y repetir los controles. Un commit puede conservarse localmente mientras la publicación esté bloqueada.
-5. Con calidad local aprobada y autorización del usuario, integra en `master` y publica esa rama. Usa un avance rápido cuando el historial lo permita. Cumple las reglas de protección y los checks del repositorio remoto. Si la protección exige un PR, apunta a `master` y explica el requisito antes de publicar una rama de trabajo.
+3. Documenta cada cambio que vaya a Git. El commit explica qué cambió, por qué y qué se verificó. La documentación afectada refleja el comportamiento. Mantén secretos, archivos `.env` y reportes generados fuera del commit.
+4. Antes de publicar cada entrega, ejecuta `make --keep-going lint-frontend typecheck quality-env quality` sobre el contenido final en un entorno local autorizado. Todos los controles deben terminar con código cero. Corrige cualquier hallazgo y repite los controles antes de publicar.
+5. Con la validación local aprobada, publica directamente en `origin/master` mediante avance rápido y verifica que las referencias local y remota coincidan. Respeta las protecciones del remoto. Si el remoto rechaza la publicación, conserva el commit local y reporta el motivo.
 
-[Flujo de publicación y evidencia](docs/quality.md#gitflow-y-validación-local)
+[Flujo de publicación y evidencia](docs/quality.md#publicación-en-master-y-validación-local)
 
 ### Comandos definidos en el repositorio
 

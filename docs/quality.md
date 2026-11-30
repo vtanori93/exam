@@ -16,16 +16,11 @@ Ejecuta `make up-observability`, crea la cuenta de soporte con `./scripts/create
 | Vulnerabilidades | pip-audit falla ante cualquier hallazgo o dependencia sin auditar y usa todas las versiones de PyPI del lockfile, más uv de construcción. npm audit incluye dependencias de desarrollo y falla desde severidad baja. Los auditores dependen de sus registros de avisos y del acceso a red. |
 | Versiones nuevas | `npm outdated` y la información oficial de PyPI sirven para mantenimiento. Una versión posterior se evalúa por separado de deprecaciones y vulnerabilidades. |
 
-## GitFlow y validación local
+## Publicación en master y validación local
 
 La publicación depende de la validación local. Ejecuta `make --keep-going lint-frontend typecheck quality-env quality` sobre la revisión final en un entorno autorizado. `--keep-going` ejecuta los controles independientes aunque uno falle y conserva el código de error del conjunto.
 
-| Rama | Integración |
-| --- | --- |
-| Ramas de trabajo locales | Preparan funcionalidad, correcciones y entregas. |
-| `master` | Integra las entregas y es la rama de publicación del portal. |
-
-[Las reglas de publicación](../AGENTS.md#gitflow-commits-y-publicación-obligatorios) exigen aprobar la puerta local antes del push. Documenta los resultados en el commit publicado en `master` y en el PR cuando el remoto lo exija. Cumple las reglas de protección que tenga configuradas el repositorio remoto.
+Prepara y registra los cambios en la rama existente `master`. Con la validación local aprobada, registra los resultados en el commit, publica en `origin/master` y verifica que ambas referencias coincidan. Respeta las protecciones del remoto. [Reglas de publicación](../AGENTS.md#trabajo-directo-en-master-y-publicación)
 
 ## Convenciones y rendimiento
 
