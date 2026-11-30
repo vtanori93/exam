@@ -3,14 +3,25 @@
   import LanguageSwitch from '#lib/shared/i18n/LanguageSwitch.svelte';
   import { useTranslation } from '#lib/shared/i18n/context.ts';
   import Button from '#lib/shared/presentation/Button.svelte';
+  import MaterialIcon from '#lib/shared/presentation/MaterialIcon.svelte';
   import { scheduleSessionExpiry } from '#lib/modules/auth/presentation/session-expiry.ts';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import { resolve } from '$app/paths';
+  import { onMount } from 'svelte';
   import type { LayoutProps } from './$types';
 
   const t = useTranslation();
+  const navigationId = $props.id();
   let { data, children }: LayoutProps = $props();
+  let enhanced = $state(false);
+  let collapsed = $state(false);
+  const toggleLabel = $derived(
+    $t(collapsed ? 'Expandir menú lateral' : 'Contraer menú lateral'),
+  );
+  onMount(() => {
+    enhanced = true;
+  });
   $effect(() => {
     const remaining = data.sessionRemainingMs;
     if (remaining === undefined) return;
@@ -24,9 +35,9 @@
 </script>
 
 {#snippet brand()}
-  <a class="brand" href={resolve('/(protected)')}>
+  <a class="brand" href={resolve('/(protected)')} aria-label="Nexo Clientes">
     <span class="brand-mark" aria-hidden="true"></span>
-    <span>Nexo Clientes</span>
+    <span class="brand-name">Nexo Clientes</span>
   </a>
 {/snippet}
 
@@ -54,11 +65,10 @@
     >
       {$t('Catálogo de componentes')}
     </a>
-    <a class="nav-link" href={resolve('/docs')}>API</a>
   </nav>
 {/snippet}
 
-<div class="portal">
+<div class="portal" class:collapsed>
   <header class="mobile-bar">
     <NavigationDrawer {brand} {links} />
     {@render brand()}
@@ -69,17 +79,35 @@
     </div>
   </header>
   <aside class="sidebar">
-    {@render brand()}
-    {@render links()}
-    <div class="sidebar-footer">
-      <div class="account">
-        <span class="avatar" aria-hidden="true">
-          {data.identity.username.slice(0, 1).toUpperCase()}
-        </span>
-        <strong>{data.identity.username}</strong>
+    <div class="sidebar-heading">
+      {@render brand()}
+      <button
+        type="button"
+        class="menu-button"
+        aria-label={toggleLabel}
+        title={toggleLabel}
+        aria-expanded={!collapsed}
+        aria-controls={navigationId}
+        disabled={!enhanced}
+        onclick={() => {
+          collapsed = !collapsed;
+        }}
+      >
+        <MaterialIcon name={collapsed ? 'chevron_right' : 'chevron_left'} />
+      </button>
+    </div>
+    <div id={navigationId} class="sidebar-body" hidden={collapsed}>
+      {@render links()}
+      <div class="sidebar-footer">
+        <div class="account">
+          <span class="avatar" aria-hidden="true">
+            {data.identity.username.slice(0, 1).toUpperCase()}
+          </span>
+          <strong>{data.identity.username}</strong>
+        </div>
+        <LanguageSwitch />
+        {@render logout()}
       </div>
-      <LanguageSwitch />
-      {@render logout()}
     </div>
   </aside>
 
@@ -139,6 +167,33 @@
       block-size: 100dvh;
       overflow: auto;
       padding: var(--space-5) var(--space-4);
+    }
+    .sidebar-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
+    }
+    .sidebar-heading button:disabled {
+      visibility: hidden;
+    }
+    .sidebar-body:not([hidden]) {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      gap: var(--space-5);
+    }
+    .portal.collapsed {
+      grid-template-columns: 4.5rem minmax(0, 1fr);
+    }
+    .collapsed .sidebar {
+      padding-inline: var(--space-3);
+    }
+    .collapsed .sidebar-heading {
+      flex-direction: column;
+    }
+    .collapsed .sidebar .brand-name {
+      display: none;
     }
     .sidebar-footer {
       margin-block-start: auto;

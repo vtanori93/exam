@@ -97,6 +97,9 @@ test('responsive matrix keeps portal routes and selection inside the viewport', 
       await expect(
         drawer.getByRole('link', { name: 'Catálogo de componentes' }),
       ).toBeVisible();
+      await expect(
+        drawer.getByRole('link', { name: 'API', exact: true }),
+      ).toHaveCount(0);
       await page.keyboard.press('Escape');
       await expect(drawer).toBeHidden();
       await expect(menu).toBeFocused();
@@ -113,6 +116,31 @@ test('responsive matrix keeps portal routes and selection inside the viewport', 
       await expect(directory.getByRole('rowheader').first()).toContainText(
         'Cliente de distribución',
       );
+    }
+    if (width === 1280) {
+      const navigation = page.getByRole('navigation', {
+        name: 'Navegación principal',
+      });
+      const collapse = page.getByRole('button', {
+        name: 'Contraer menú lateral',
+      });
+      await expect(
+        navigation.getByRole('link', { name: 'API', exact: true }),
+      ).toHaveCount(0);
+      await collapse.click({ trial: true });
+      await collapse.press('Enter');
+      const expand = page.getByRole('button', {
+        name: 'Expandir menú lateral',
+      });
+      await expect(expand).toBeFocused();
+      await expect(expand).toHaveAttribute('aria-expanded', 'false');
+      await expect(navigation).toBeHidden();
+      await noOverflow(page);
+      await expand.press('Space');
+      await expect(collapse).toBeFocused();
+      await expect(
+        navigation.getByRole('link', { name: 'Directorio' }),
+      ).toBeVisible();
     }
     const filter = page.getByRole('combobox', { name: 'Estado' });
     await expect(filter).toHaveAttribute('aria-expanded', 'false');

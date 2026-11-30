@@ -64,19 +64,6 @@
 </dialog>
 
 <style>
-  .menu-button {
-    display: grid;
-    place-items: center;
-    inline-size: var(--control);
-    block-size: var(--control);
-    border: 1px solid var(--glass-line);
-    border-radius: var(--radius-control);
-    background: var(--nav-hover);
-    color: inherit;
-    cursor: pointer;
-    --press-background: var(--nav-hover);
-    --symbol-size: 1.25rem;
-  }
   .drawer {
     background: var(--sidebar-bg);
     color: var(--nav-text);

@@ -596,6 +596,7 @@ it('renderiza los estados del catálogo y recupera el foco después de cerrar la
   await navigation.click();
   const dialog = page.getByRole('dialog', { name: 'Navegación principal' });
   await expect.element(dialog).toBeVisible();
+  expect(dialog.element().querySelector('a[href$="/docs"]')).toBeNull();
   await dialog.getByRole('button', { name: 'Cerrar navegación' }).click();
   await expect.element(navigation).toHaveAttribute('aria-expanded', 'false');
   await expect.element(navigation).toHaveFocus();
@@ -607,6 +608,38 @@ it('renderiza los estados del catálogo y recupera el foco después de cerrar la
   await vi.waitFor(() =>
     expect(document.querySelector('.drawer[open]')).toBeNull(),
   );
+});
+
+it('pliega la barra lateral con el teclado y restaura el menú sin perder el foco', async () => {
+  await page.viewport(1280, 800);
+  open({ name: 'catalog' });
+  const toggle = page.getByRole('button', { name: 'Contraer menú lateral' });
+  const navigation = page.getByRole('navigation', {
+    name: 'Navegación principal',
+  });
+  await expect.element(toggle).toHaveAttribute('aria-expanded', 'true');
+  expect(navigation.element().querySelector('a[href$="/docs"]')).toBeNull();
+  const control = toggle.element();
+  if (!(control instanceof HTMLButtonElement))
+    throw new Error('Falta el botón de la barra lateral.');
+  const panelId = control.getAttribute('aria-controls');
+  if (!panelId) throw new Error('Falta la región controlada.');
+  const width = () =>
+    document.querySelector('.sidebar')?.getBoundingClientRect().width ?? 0;
+  const expandedWidth = width();
+  control.focus();
+  await userEvent.keyboard('{Enter}');
+  const expand = page.getByRole('button', { name: 'Expandir menú lateral' });
+  await expect.element(expand).toHaveAttribute('aria-expanded', 'false');
+  await expect.element(expand).toHaveFocus();
+  expect(document.getElementById(panelId)?.hidden).toBe(true);
+  expect(width()).toBeLessThan(expandedWidth);
+  await userEvent.keyboard('{Space}');
+  await expect.element(toggle).toHaveFocus();
+  await expect
+    .element(navigation.getByRole('link', { name: 'Catálogo de componentes' }))
+    .toBeVisible();
+  expect(width()).toBe(expandedWidth);
 });
 
 it('configura Swagger sin adjuntar la sesión del panel', async () => {

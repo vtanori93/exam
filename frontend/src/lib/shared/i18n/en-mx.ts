@@ -43,6 +43,8 @@ export const english = new Map<string, string>(
     'Volver al portal': 'Back to the portal',
     'Abrir navegación': 'Open navigation',
     'Cerrar navegación': 'Close navigation',
+    'Expandir menú lateral': 'Expand sidebar',
+    'Contraer menú lateral': 'Collapse sidebar',
     'Navegación principal': 'Main navigation',
     Directorio: 'Directory',
     'Cerrar sesión': 'Sign out',
