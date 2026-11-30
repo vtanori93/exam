@@ -22,7 +22,7 @@ const user = {
   locale: 'es-MX',
 } as const;
 
-it('presenta motivo de sesión vencida y conserva únicamente el usuario al regresar del formulario', () => {
+it('renderiza un solo diálogo de error y conserva el usuario al regresar del formulario', () => {
   const { body, head } = render(RouteView, {
     props: {
       view: {
@@ -39,11 +39,28 @@ it('presenta motivo de sesión vencida y conserva únicamente el usuario al regr
     },
   });
   expect(head).toContain('Iniciar sesión | Nexo Clientes');
-  expect(body).toContain('Tu sesión terminó.');
+  expect(body).not.toContain('Tu sesión terminó.');
   expect(body).toContain('Credenciales inválidas.');
   expect(body).toContain('value="test@example.com"');
   expect(body).toMatch(/type="password"/);
   expect(body).toContain('href="/docs"');
+});
+
+it('renderiza el aviso de sesión vencida como diálogo en la respuesta HTML', () => {
+  const { body } = render(RouteView, {
+    props: {
+      view: {
+        name: 'login',
+        props: {
+          params: {},
+          data: { sessionExpired: true, locale: 'es-MX' },
+          form: null,
+        },
+      },
+    },
+  });
+  expect(body).toContain('Tu sesión terminó.');
+  expect(body).toMatch(/<dialog open[^>]*data-kind="info"/);
 });
 
 it('renderiza documentación en inglés dentro del layout compartido', () => {
@@ -71,13 +88,13 @@ it.each([
     status: 0,
     items: [],
     total: 0,
-    message: 'Aún no hay clientes registrados.',
+    message: 'Mostrando 0 de 0 clientes',
   },
   {
     status: 0,
     items: [],
     total: 37,
-    message: 'Esta página ya no está disponible.',
+    message: 'Mostrando 0 de 37 clientes',
   },
   { status: 503, items: [], total: 0, message: 'Reintentar consulta' },
 ])(
@@ -97,31 +114,66 @@ it.each([
                 retryUntil: undefined,
               },
             },
-            form: {
-              name: 'Ana & Sam',
-              email: 'ana@example.com',
-              success: false,
-              message: 'Revisa los datos.',
-              errors: [
-                { field: 'email', message: 'Este correo ya está registrado.' },
-              ],
-            },
+            form: null,
           },
         },
       },
     });
     expect(body).toContain(message);
     expect(body).toContain('aria-current="page"');
-    expect(body).toContain('Este correo ya está registrado.');
+    expect(body).toContain('href="/customers/new"');
+    expect(body).not.toContain('name="email"');
     expect(body).toMatch(/method="POST" action="\/logout"/);
   },
 );
 
-it('muestra los datos públicos y la confirmación de cambio de estado sin JavaScript', () => {
+it('muestra datos públicos y un enlace de edición en el detalle del cliente', () => {
   const { body } = render(RouteView, {
     props: {
       view: {
         name: 'detail',
+        props: {
+          params: { customer_id: customer.id },
+          data: { ...user, customer },
+        },
+      },
+    },
+  });
+  expect(body).toContain('ana@example.com');
+  expect(body).toContain(`datetime="${customer.created_at}"`);
+  expect(body).toContain(`href="/customers/${customer.id}/edit"`);
+  expect(body).not.toContain('name="confirmed"');
+});
+
+it('mantiene alta y edición en páginas separadas con respaldo HTML', () => {
+  const { body: create } = render(RouteView, {
+    props: {
+      view: {
+        name: 'create',
+        props: {
+          params: {},
+          data: user,
+          form: {
+            name: 'Ana & Sam',
+            email: 'ana@example.com',
+            success: false,
+            message: 'Revisa los datos.',
+            errors: [
+              { field: 'email', message: 'Este correo ya está registrado.' },
+            ],
+          },
+        },
+      },
+    },
+  });
+  expect(create).toContain('name="email"');
+  expect(create).toContain('Este correo ya está registrado.');
+  expect(create).not.toContain('name="status"');
+
+  const { body } = render(RouteView, {
+    props: {
+      view: {
+        name: 'edit',
         props: {
           params: { customer_id: customer.id },
           data: { ...user, customer },
@@ -130,11 +182,10 @@ it('muestra los datos públicos y la confirmación de cambio de estado sin JavaS
       },
     },
   });
-  expect(body).toContain('ana@example.com');
-  expect(body).toContain(`datetime="${customer.created_at}"`);
   expect(body).toMatch(/value="PENDING"[^>]*checked/);
   expect(body).toContain('name="confirmed"');
   expect(body).toContain('Estado actualizado.');
+  expect(body).not.toContain('name="email"');
 });
 
 it('presenta el catálogo en el layout protegido', () => {

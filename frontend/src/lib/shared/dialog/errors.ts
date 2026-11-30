@@ -1,6 +1,19 @@
 import { RequestProblem, retryMessage } from '../problem';
 import type { DialogRequest } from './controller';
 
+export function feedbackDialog(
+  kind: 'success' | 'info' | 'error',
+  message: string,
+  details: NonNullable<DialogRequest['details']> = [],
+  title = {
+    success: 'Operación completada',
+    info: 'Aviso',
+    error: 'No se completó la operación',
+  }[kind],
+): DialogRequest {
+  return { kind, key: 'feedback:' + message, title, message, details };
+}
+
 export function errorDialog(
   operation: string,
   failure: unknown,
@@ -66,6 +79,9 @@ export function errorDialog(
       status >= 500 && requestId
         ? `${description} Folio: ${requestId}.`
         : description,
+    ...(problem?.problem.errors.length
+      ? { details: problem.problem.errors }
+      : {}),
     ...(page
       ? { recovery: 'Volver al portal' }
       : retry && (status === 0 || status >= 500)

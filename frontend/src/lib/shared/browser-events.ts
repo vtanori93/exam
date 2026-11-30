@@ -7,6 +7,8 @@ export const browserEvents = [
   'dialog_question',
   'dialog_confirmation',
   'dialog_error',
+  'dialog_success',
+  'dialog_info',
   'dialog_accepted',
   'dialog_cancelled',
   'task_completed',

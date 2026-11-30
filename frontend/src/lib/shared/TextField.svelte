@@ -81,7 +81,7 @@
     </button>
   {/if}
 </div>
-{#if problem}<small class="field-error" id={name + '-problem'}>
+{#if problem}<small class="sr-only" id={name + '-problem'}>
     {$t(problem)}
   </small>{/if}
 

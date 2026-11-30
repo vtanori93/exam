@@ -97,6 +97,30 @@ it('consume una sola cola de diálogos y mantiene el foco del elemento que la ab
   await expect.element(trigger).toHaveFocus();
 });
 
+it('muestra un diálogo de recuperación con enlace cuando llega una respuesta HTML', async () => {
+  view = mount(Controls, {
+    target: document.body,
+    props: {
+      select: vi.fn(),
+      options: [],
+      staticDialog: true,
+      initialDialog: {
+        kind: 'error',
+        key: 'recovery',
+        title: 'Página no disponible',
+        message: 'Vuelve al portal.',
+        recovery: 'Volver al portal',
+      },
+    },
+  });
+  const notice = page.getByRole('alertdialog', {
+    name: 'Página no disponible',
+  });
+  await expect
+    .element(notice.getByRole('link', { name: 'Volver al portal' }))
+    .toHaveAttribute('href', '/');
+});
+
 it('reconoce un origen de foco SVG al abrir el diálogo con el teclado', async () => {
   view = mount(Controls, {
     target: document.body,

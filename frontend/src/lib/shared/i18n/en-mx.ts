@@ -1,5 +1,10 @@
 export const english = new Map<string, string>(
   Object.entries({
+    'Operación completada': 'Operation complete',
+    Aviso: 'Notice',
+    'Sesión vencida': 'Session expired',
+    'Mostrar mensaje de éxito': 'Show success message',
+    'Mostrar mensaje de error': 'Show error message',
     'No se pudo aceptar la solicitud. Revisa los datos e inténtalo de nuevo.':
       'The request was rejected. Check the details and try again.',
     'No se encontró la ruta del directorio.':
@@ -86,6 +91,8 @@ export const english = new Map<string, string>(
     'El cliente fue registrado.': 'The customer was registered.',
     'El correo ya está registrado.': 'This email is already registered.',
     'Volver al directorio': 'Back to the directory',
+    'Volver al detalle': 'Back to customer details',
+    'Editar estado': 'Edit status',
     'Fecha de registro': 'Registration date',
     'Estado actual': 'Current status',
     'Nuevo estado': 'New status',

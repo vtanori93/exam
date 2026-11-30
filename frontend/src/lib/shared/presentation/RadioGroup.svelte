@@ -43,6 +43,7 @@
     display: flex;
     align-items: center;
     gap: var(--space-3);
+    font-weight: 400;
     padding-inline: var(--space-3);
     min-height: var(--control);
     border: 1px solid var(--control-line);
@@ -61,14 +62,13 @@
     color: var(--accent);
     border-color: var(--accent);
     background: var(--accent-soft);
-    font-weight: 700;
   }
   label:hover {
     border-color: var(--accent);
   }
   label:has(input:focus-visible) {
     outline: 2px solid var(--focus);
-    outline-offset: 2px;
+    outline-offset: -2px;
   }
   input:focus-visible {
     outline: none;

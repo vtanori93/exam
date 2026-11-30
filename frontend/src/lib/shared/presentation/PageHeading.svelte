@@ -33,8 +33,12 @@
   p {
     margin-block-start: var(--space-1);
     color: var(--muted);
+    overflow-wrap: anywhere;
   }
   .actions {
-    flex: none;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
   }
 </style>

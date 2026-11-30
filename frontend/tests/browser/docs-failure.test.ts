@@ -27,12 +27,12 @@ it('muestra un error seguro de Swagger solo mientras la vista sigue montada', as
   const active = mountDocs();
   try {
     const dialog = page.getByRole('alertdialog');
-    await expect.element(dialog).toBeVisible();
+    await expect
+      .element(dialog.getByText('No se pudo cargar Swagger.', { exact: true }))
+      .toBeVisible();
     expect(dialog.element().textContent).not.toContain('Synthetic bundle');
     await dialog.getByRole('button', { name: 'Cerrar' }).click();
-    await expect
-      .element(page.getByText('No se pudo cargar Swagger.'))
-      .toBeVisible();
+    await expect.element(dialog).not.toBeInTheDocument();
   } finally {
     await unmount(active);
   }

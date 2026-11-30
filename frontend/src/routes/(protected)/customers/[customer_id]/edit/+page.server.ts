@@ -1,46 +1,13 @@
 import { formText } from '#lib/server/form.ts';
-import { error, fail, type ActionFailure } from '@sveltejs/kit';
-import type { Actions, PageServerLoad } from './$types';
 import { requireIdentity } from '#lib/modules/auth/presentation/guard.server.ts';
 import { updateStatus } from '#lib/modules/customers/application/commands.ts';
-import { getCustomer } from '#lib/modules/customers/application/queries.ts';
 import { isStatus } from '#lib/modules/customers/domain/customer.ts';
 import { customerApi } from '#lib/modules/customers/infrastructure/http.ts';
-import { RequestProblem, type Problem } from '#lib/shared/problem.ts';
 import { checkWrite } from '#lib/server/bff.ts';
-import { actionProblem, expireSession } from '#lib/server/action.ts';
-
-export const load: PageServerLoad = async ({
-  locals,
-  params,
-  fetch,
-  cookies,
-  setHeaders,
-}) => {
-  requireIdentity(locals);
-  try {
-    return {
-      customer: await getCustomer(customerApi(fetch), params.customer_id),
-    };
-  } catch (problem) {
-    if (problem instanceof RequestProblem) {
-      if (problem.status === 401) expireSession(cookies);
-      if (problem.problem.retryUntil)
-        setHeaders({
-          'Retry-After': new Date(problem.problem.retryUntil).toUTCString(),
-        });
-      error(problem.status, problem.message, {
-        ...(problem.problem.retryUntil === undefined
-          ? {}
-          : { retryUntil: problem.problem.retryUntil }),
-        ...(problem.problem.requestId === undefined
-          ? {}
-          : { requestId: problem.problem.requestId }),
-      });
-    }
-    throw problem;
-  }
-};
+import { fail, type ActionFailure } from '@sveltejs/kit';
+import type { Actions } from './$types';
+import type { Problem } from '#lib/shared/problem.ts';
+import { actionProblem } from '#lib/server/action.ts';
 
 type StatusForm = Partial<Problem> & { success?: boolean };
 

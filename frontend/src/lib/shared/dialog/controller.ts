@@ -5,12 +5,14 @@ interface Copy {
   key: string;
   title: string;
   message: string;
+  details?: readonly { field: string; message: string }[];
 }
 
 export type DialogRequest =
   | (Copy & { kind: 'question'; accept: string; cancel: string })
   | (Copy & { kind: 'confirmation'; accept: string; destructive?: boolean })
-  | (Copy & { kind: 'error'; recovery?: string });
+  | (Copy & { kind: 'error'; recovery?: string })
+  | (Copy & { kind: 'success' | 'info' });
 
 export type DialogResult = 'accepted' | 'dismissed';
 

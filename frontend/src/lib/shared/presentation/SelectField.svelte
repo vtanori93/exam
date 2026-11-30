@@ -283,7 +283,6 @@
   }
   .placeholder {
     color: var(--muted);
-    font-weight: 400;
   }
   .chevron {
     display: flex;
@@ -301,7 +300,6 @@
     padding: var(--space-1);
     margin: 0;
     background: var(--surface);
-    box-shadow: var(--shadow-menu);
     border: 1px solid var(--line);
     border-radius: var(--radius-panel);
     max-height: min(40dvh, 14rem);
@@ -316,13 +314,13 @@
     justify-content: space-between;
     min-height: var(--control);
     padding-inline: var(--space-3);
+    font-weight: 400;
     cursor: pointer;
     border-radius: var(--radius-control);
   }
   li[aria-selected='true'] {
     color: var(--accent);
     background: var(--accent-soft);
-    font-weight: 700;
   }
   li[aria-selected='true'].pointed {
     background: var(--accent-selected);

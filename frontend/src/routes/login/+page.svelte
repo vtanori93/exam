@@ -36,7 +36,7 @@
     </div>
     <LanguageSwitch compact />
   </header>
-  <main class="login-content">
+  <main class="workspace login-content">
     <AuthBackdrop />
     <div class="login-card">
       <div class="card-heading">
@@ -44,10 +44,15 @@
         <h1>{$t('Iniciar sesión')}</h1>
       </div>
       <form class="stack" method="POST" novalidate use:enhance={submit}>
-        {#if data.sessionExpired}<p role="status">
-            {$t('Tu sesión terminó. Ingresa de nuevo para continuar.')}
-          </p>{/if}
-        <FormMessage message={form?.message} />
+        {#if data.sessionExpired && !form?.message}
+          <FormMessage
+            info
+            title="Sesión vencida"
+            message="Tu sesión terminó. Ingresa de nuevo para continuar."
+            href={resolve('/login')}
+          />
+        {/if}
+        <FormMessage message={form?.message} href={resolve('/login')} />
         <div class="field">
           <TextField
             name="username"
@@ -102,8 +107,7 @@
     justify-content: space-between;
     align-items: center;
     gap: var(--space-2) var(--space-4);
-    min-block-size: 112px;
-    padding: 12px 24px;
+    padding: var(--space-5);
     border-block-end: 1px solid rgb(255 255 255 / 75%);
     background: var(--nav);
     backdrop-filter: saturate(1.4) blur(12px);
@@ -134,8 +138,6 @@
     display: grid;
     place-items: center;
     min-inline-size: 0;
-    padding: 48px 16px;
-    margin-inline: 24px;
     background: radial-gradient(
       55% 45% at 50% 42%,
       rgb(96 165 250 / 22%),
@@ -145,16 +147,13 @@
   .login-card {
     position: relative;
     display: grid;
-    gap: 24px;
+    gap: var(--space-5);
     inline-size: min(100%, 440px);
-    padding: 40px 40px 28px;
+    padding: var(--space-5);
     border: 1px solid rgb(255 255 255 / 70%);
     border-radius: 18px;
     color: var(--ink);
     background: var(--surface);
-    box-shadow:
-      0 1px 2px rgb(2 8 30 / 20%),
-      0 40px 80px -32px rgb(2 8 30 / 70%);
     --focus-on-app: var(--focus);
   }
   .card-heading {
@@ -199,9 +198,9 @@
     justify-content: center;
     flex-wrap: wrap;
     gap: var(--space-1) var(--space-4);
-    padding: 16px max(16px, env(safe-area-inset-right))
-      calc(16px + env(safe-area-inset-bottom))
-      max(16px, env(safe-area-inset-left));
+    padding: var(--space-5) max(var(--space-5), env(safe-area-inset-right))
+      calc(var(--space-5) + env(safe-area-inset-bottom))
+      max(var(--space-5), env(safe-area-inset-left));
     border-block-start: 1px solid var(--glass-line);
     background: var(--nav);
     color: var(--on-app-muted);
@@ -209,19 +208,8 @@
     text-align: center;
   }
   @media (max-width: 639px) {
-    .login-header {
-      min-block-size: 68px;
-      padding: 10px 16px;
-    }
     .brand-copy small {
       display: none;
-    }
-    .login-content {
-      padding: 28px 16px;
-      margin-inline: 0;
-    }
-    .login-card {
-      padding: 28px 20px 22px;
     }
   }
 </style>

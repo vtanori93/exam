@@ -202,7 +202,6 @@
     background: var(--pager-current, var(--accent-gradient));
     color: var(--pager-current-ink, #fff);
     border-color: transparent;
-    box-shadow: 0 3px 9px rgb(37 99 235 / 25%);
     cursor: default;
   }
   .navigation button:disabled {

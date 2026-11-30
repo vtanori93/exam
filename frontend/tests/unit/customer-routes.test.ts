@@ -1,13 +1,9 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { load as loadLayout } from '../../src/routes/(protected)/+layout.server';
-import {
-  actions as directoryActions,
-  load as loadDirectory,
-} from '../../src/routes/(protected)/+page.server';
-import {
-  actions as detailActions,
-  load as loadDetail,
-} from '../../src/routes/(protected)/customers/[customer_id]/+page.server';
+import { load as loadDirectory } from '../../src/routes/(protected)/+page.server';
+import { actions as createActions } from '../../src/routes/(protected)/customers/new/+page.server';
+import { load as loadDetail } from '../../src/routes/(protected)/customers/[customer_id]/+layout.server';
+import { actions as editActions } from '../../src/routes/(protected)/customers/[customer_id]/edit/+page.server';
 import { eventFor } from './fixtures/request-event';
 import * as transport from '../../src/lib/modules/customers/infrastructure/http';
 import { actionProblem } from '../../src/lib/server/action';
@@ -81,6 +77,24 @@ function form(fields: Record<string, string>, source = origin) {
     headers: { Origin: source },
     body: new URLSearchParams(fields),
   };
+}
+
+function createEvent(init: RequestInit) {
+  const event = eventFor(
+    new Request(origin + '/customers/new', init),
+    '/(protected)/customers/new',
+  );
+  event.locals.identity = identity;
+  return event;
+}
+
+function editEvent(init: RequestInit) {
+  const event = eventFor(
+    new Request(origin + '/customers/' + customer.id + '/edit', init),
+    '/(protected)/customers/[customer_id]/edit',
+  );
+  event.locals.identity = identity;
+  return { ...event, params: { customer_id: customer.id } };
 }
 
 it('entrega la vigencia restante de una sesión y acota la ya vencida', async () => {
@@ -214,10 +228,10 @@ it('distingue errores inesperados del directorio, el detalle y las acciones', as
 });
 
 it('recorta los datos de alta y conserva los campos rechazados por el servidor', async () => {
-  const submit = directoryActions.default;
+  const submit = createActions.default;
   if (!submit) throw new Error('Falta la acción de alta.');
   const data = { name: ' Ana ', email: ' ana@example.test ' };
-  const event = directory(form(data));
+  const event = createEvent(form(data));
   event.fetch.mockResolvedValueOnce(business(customer));
   await expect(submit(event)).resolves.toMatchObject({ success: true });
   expect(event.fetch).toHaveBeenCalledWith('/api/customers', {
@@ -227,7 +241,7 @@ it('recorta los datos de alta y conserva los campos rechazados por el servidor',
     signal: abortSignal,
   });
 
-  const duplicate = directory(form(data));
+  const duplicate = createEvent(form(data));
   duplicate.fetch.mockResolvedValueOnce(
     Response.json(
       {
@@ -259,19 +273,19 @@ it.each([
 ] as const)(
   'valida confirmación, estado y origen antes de escribir',
   async (fields, source, status) => {
-    const submit = detailActions.default;
+    const submit = editActions.default;
     if (!submit) throw new Error('Falta la acción de estado.');
-    const event = detail(form(fields, source));
+    const event = editEvent(form(fields, source));
     await expect(submit(event)).resolves.toMatchObject({ status });
     expect(event.fetch).not.toHaveBeenCalled();
   },
 );
 
 it('envía cambios de estado confirmados y propaga fallas de escritura', async () => {
-  const submit = detailActions.default;
+  const submit = editActions.default;
   if (!submit) throw new Error('Falta la acción de estado.');
   const fields = { confirmed: 'true', status: 'BLOCKED' };
-  const event = detail(form(fields));
+  const event = editEvent(form(fields));
   event.fetch.mockResolvedValueOnce(
     business({ ...customer, status: 'BLOCKED' }),
   );
@@ -286,7 +300,7 @@ it('envía cambios de estado confirmados y propaga fallas de escritura', async (
     },
   );
 
-  const expired = detail(form(fields));
+  const expired = editEvent(form(fields));
   expired.fetch.mockResolvedValueOnce(new Response(null, { status: 401 }));
   await expect(submit(expired)).rejects.toMatchObject({
     status: 303,
@@ -295,7 +309,7 @@ it('envía cambios de estado confirmados y propaga fallas de escritura', async (
   expect(expired.cookies.delete).toHaveBeenCalledTimes(2);
 
   const failure = new TypeError('synthetic transport failure');
-  const broken = detail(form(fields));
+  const broken = editEvent(form(fields));
   broken.fetch.mockRejectedValueOnce(failure);
   await expect(submit(broken)).resolves.toMatchObject({
     status: 503,
@@ -303,8 +317,8 @@ it('envía cambios de estado confirmados y propaga fallas de escritura', async (
   });
   expect(broken.fetch).toHaveBeenCalledOnce();
 
-  const rejected = directory(form({}, 'https://outside.test'));
-  const create = directoryActions.default;
+  const rejected = createEvent(form({}, 'https://outside.test'));
+  const create = createActions.default;
   if (!create) throw new Error('Falta la acción de alta.');
   await expect(create(rejected)).resolves.toMatchObject({ status: 403 });
   expect(rejected.fetch).not.toHaveBeenCalled();

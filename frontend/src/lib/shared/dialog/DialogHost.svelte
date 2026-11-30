@@ -1,7 +1,8 @@
 <script lang="ts">
   import { useTranslation } from '#lib/shared/i18n/context.ts';
+  import type { ResolvedPathname } from '$app/types';
   import { tick } from 'svelte';
-  import { useDialogs } from './controller';
+  import { useDialogs, type DialogRequest } from './controller';
   import { reportBrowser } from '../presentation/browser-telemetry';
   import Button from '../presentation/Button.svelte';
 
@@ -9,7 +10,33 @@
 
   const dialogs = useDialogs();
   const id = $props.id();
-  let modal: HTMLDialogElement;
+  let {
+    fallback,
+  }: { fallback?: { request: DialogRequest; href: ResolvedPathname } } =
+    $props();
+  const request = $derived(fallback?.request ?? $dialogs);
+  const icons = {
+    question: '?',
+    confirmation: '✓',
+    error: '!',
+    success: '✓',
+    info: 'i',
+  };
+  const labels = new Map([
+    ['name', 'Nombre'],
+    ['email', 'Correo electrónico'],
+    ['username', 'Usuario'],
+    ['password', 'Contraseña'],
+    ['status', 'Estado'],
+  ]);
+  const attributes = $derived({
+    'data-kind': request?.kind,
+    role: request?.kind === 'error' ? 'alertdialog' : 'dialog',
+    'aria-modal': 'true',
+    'aria-labelledby': id + '-title',
+    'aria-describedby': id + '-message',
+  } as const);
+  let modal = $state<HTMLDialogElement>();
   let initial: HTMLButtonElement | undefined = $state();
   let opener: HTMLElement | undefined;
 
@@ -21,6 +48,7 @@
   }
 
   $effect(() => {
+    if (!modal) return;
     if ($dialogs) {
       reportBrowser(`dialog_${$dialogs.kind}`);
       if (!modal.open) {
@@ -39,69 +67,96 @@
   });
 </script>
 
-<dialog
-  bind:this={modal}
-  role={$dialogs?.kind === 'error' ? 'alertdialog' : 'dialog'}
-  aria-modal="true"
-  aria-labelledby={id + '-title'}
-  aria-describedby={id + '-message'}
-  oncancel={(event) => {
-    event.preventDefault();
-    finish('dismissed');
-  }}
->
-  {#if $dialogs}
-    {@const request = $dialogs}
+{#snippet contents()}
+  {#if request}
     {@const accept =
-      request.kind === 'error' ? request.recovery : request.accept}
+      request.kind === 'error'
+        ? request.recovery
+        : 'accept' in request
+          ? request.accept
+          : undefined}
     <header>
-      <span class:error={request.kind === 'error'} aria-hidden="true">
-        {request.kind === 'confirmation'
-          ? '✓'
-          : request.kind === 'question'
-            ? '?'
-            : '!'}
-      </span>
+      <span aria-hidden="true">{icons[request.kind]}</span>
       <h2 id={id + '-title'}>{$t(request.title)}</h2>
     </header>
-    <p id={id + '-message'}>{$t(request.message)}</p>
+    <div id={id + '-message'} class="dialog-copy">
+      <p>{$t(request.message)}</p>
+      {#if request.details?.length}
+        <ul>
+          {#each request.details as detail (detail)}
+            {@const label = labels.get(detail.field)}
+            <li>
+              {#if label}<strong>{$t(label)}</strong>{/if}
+              <span>{$t(detail.message)}</span>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    </div>
     <footer>
-      <button
-        class="control-button secondary"
-        bind:this={initial}
-        onclick={() => finish('dismissed')}
-      >
-        {request.kind === 'question'
-          ? $t(request.cancel)
-          : request.kind === 'confirmation'
-            ? $t('Cancelar')
-            : $t('Cerrar')}
-      </button>
-      {#if accept}
-        <Button
-          class={request.kind === 'confirmation' && request.destructive
-            ? 'destructive'
-            : ''}
-          onclick={() => finish('accepted')}
+      {#if fallback}
+        <a class="control-button" href={fallback.href}>
+          {$t(accept ?? 'Cerrar')}
+        </a>
+      {:else}
+        <button
+          class="control-button secondary"
+          bind:this={initial}
+          onclick={() => finish('dismissed')}
         >
-          {$t(accept)}
-        </Button>
+          {request.kind === 'question'
+            ? $t(request.cancel)
+            : request.kind === 'confirmation'
+              ? $t('Cancelar')
+              : $t('Cerrar')}
+        </button>
+        {#if accept}
+          <Button
+            class={request.kind === 'confirmation' && request.destructive
+              ? 'destructive'
+              : ''}
+            onclick={() => finish('accepted')}
+          >
+            {$t(accept)}
+          </Button>
+        {/if}
       {/if}
     </footer>
   {/if}
-</dialog>
+{/snippet}
+
+{#if fallback}
+  <div class="fallback-backdrop" aria-hidden="true"></div>
+  <dialog open class="native-fallback" {...attributes}>
+    {@render contents()}
+  </dialog>
+{:else}
+  <dialog
+    bind:this={modal}
+    {...attributes}
+    oncancel={(event) => {
+      event.preventDefault();
+      finish('dismissed');
+    }}
+  >
+    {@render contents()}
+  </dialog>
+{/if}
 
 <style>
   dialog {
-    inline-size: min(32rem, calc(100% - 2rem));
-    max-block-size: calc(100% - 2rem);
-    max-block-size: calc(100dvh - 2rem - env(safe-area-inset-bottom));
+    --dialog-accent: var(--accent-hover);
+    --dialog-soft: var(--accent-soft);
+    inline-size: min(32rem, calc(100% - 2 * var(--space-5)));
+    max-block-size: calc(100% - 2 * var(--space-5));
+    max-block-size: calc(
+      100dvh - 2 * var(--space-5) - env(safe-area-inset-bottom)
+    );
     border: 1px solid var(--line);
     border-radius: var(--radius-panel);
-    padding: clamp(1rem, 4vw, 1.75rem);
+    padding: var(--space-5);
     color: var(--ink);
     background: var(--surface);
-    box-shadow: var(--shadow-menu);
     overflow: auto;
     overscroll-behavior: contain;
   }
@@ -109,8 +164,13 @@
     display: grid;
     gap: var(--space-4);
   }
-  dialog[role='alertdialog'] {
-    border-block-start: 4px solid var(--error);
+  dialog[data-kind='error'] {
+    --dialog-accent: var(--error);
+    --dialog-soft: var(--error-soft);
+  }
+  dialog[data-kind='success'] {
+    --dialog-accent: var(--success);
+    --dialog-soft: var(--success-soft);
   }
   dialog::backdrop {
     background: var(--scrim);
@@ -128,16 +188,45 @@
     block-size: var(--control);
     flex: none;
     border-radius: 50%;
-    background: var(--accent-soft);
-    color: var(--accent);
+    background: var(--dialog-soft);
+    color: var(--dialog-accent);
     font-weight: 700;
+    font-size: 1.35rem;
   }
-  header span.error {
-    color: var(--error);
-    background: var(--error-soft);
+  header h2 {
+    color: var(--dialog-accent);
+    font-size: 1.4rem;
+    line-height: 1.2;
   }
-  p {
+  .dialog-copy {
+    display: grid;
+    gap: var(--space-3);
     overflow-wrap: anywhere;
+  }
+  ul {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: var(--space-3) var(--space-5);
+    border-radius: var(--radius-control);
+    background: var(--dialog-soft);
+  }
+  li strong {
+    display: block;
+    color: var(--dialog-accent);
+  }
+  .fallback-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: calc(var(--layer-activity) + 1);
+    background: var(--scrim);
+  }
+  .native-fallback {
+    position: fixed;
+    inset: 0;
+    z-index: calc(var(--layer-activity) + 2);
+    block-size: fit-content;
+    margin: auto;
   }
   footer {
     display: flex;

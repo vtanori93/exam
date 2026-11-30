@@ -16,7 +16,7 @@ it('anuncia mensajes de error y éxito con el rol que corresponde', () => {
   const failure = render(StatusControls, {
     props: { pending: false, message: 'Mensaje de prueba' },
   }).body;
-  expect(failure).toContain('role="alert"');
+  expect(failure).toContain('role="alertdialog"');
   expect(failure).not.toContain('aria-busy="true"');
   expect(failure).not.toContain('role="progressbar"');
   expect(failure).toContain('Mensaje de prueba');
@@ -24,7 +24,7 @@ it('anuncia mensajes de error y éxito con el rol que corresponde', () => {
   const success = render(StatusControls, {
     props: { pending: false, success: true, message: 'Guardado' },
   }).body;
-  expect(success).toContain('role="status"');
+  expect(success).toContain('role="dialog"');
   expect(success).toContain('Guardado');
   expect(success).not.toContain('role="alert"');
 });

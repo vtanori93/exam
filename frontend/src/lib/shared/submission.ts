@@ -1,9 +1,10 @@
 import type { SubmitFunction } from '$app/forms';
-import { isRecord, RequestProblem } from './problem';
+import { tick } from 'svelte';
+import { fieldError, isRecord, RequestProblem } from './problem';
 import { useDialogs } from './dialog/controller';
 import type { TaskOperation } from './browser-events';
 import { reportTask } from './presentation/browser-telemetry';
-import { errorDialog } from './dialog/errors';
+import { errorDialog, feedbackDialog } from './dialog/errors';
 
 interface Options {
   operation: TaskOperation;
@@ -19,8 +20,22 @@ export function submission(
 ): SubmitFunction<Record<string, unknown>, Record<string, unknown>> {
   const dialogs = useDialogs();
   let sending = false;
-  return async ({ cancel, formElement, formData }) => {
-    if (sending || (options.retryUntil?.() ?? 0) > Date.now()) return cancel();
+  return async ({ cancel, formElement, formData, submitter }) => {
+    if (sending) return cancel();
+    const deadline = options.retryUntil?.() ?? 0;
+    if (deadline > Date.now()) {
+      void dialogs.open(
+        errorDialog(
+          options.operation,
+          new RequestProblem(429, {
+            message: '',
+            errors: [],
+            retryUntil: deadline,
+          }),
+        ),
+      );
+      return cancel();
+    }
     sending = true;
     options.setPending(true);
     if (!formElement.checkValidity()) {
@@ -38,7 +53,13 @@ export function submission(
       await dialogs.open(
         errorDialog(
           options.operation,
-          new RequestProblem(422, { message: '', errors: [] }),
+          new RequestProblem(422, {
+            message: '',
+            errors: Array.from(fields, (field) => ({
+              field: field.name,
+              message: field.validationMessage,
+            })),
+          }),
         ),
       );
       formElement.querySelector<HTMLElement>(':invalid')?.focus();
@@ -81,6 +102,11 @@ export function submission(
           return;
         }
         await update({ reset: options.reset ?? false });
+        if (
+          result.type === 'success' &&
+          typeof result.data?.message === 'string'
+        )
+          await dialogs.open(feedbackDialog('success', result.data.message));
         if (result.type === 'failure') {
           const details = result.data;
           const requestId =
@@ -96,7 +122,10 @@ export function submission(
               options.operation,
               new RequestProblem(result.status, {
                 message: '',
-                errors: [],
+                errors:
+                  isRecord(details) && Array.isArray(details.errors)
+                    ? details.errors.filter(fieldError)
+                    : [],
                 ...(retryUntil === undefined ? {} : { retryUntil }),
                 ...(requestId === undefined ? {} : { requestId }),
               }),
@@ -113,6 +142,9 @@ export function submission(
         }
         sending = false;
         options.setPending(false);
+        await tick();
+        if (submitter?.isConnected && document.activeElement === document.body)
+          submitter.focus();
       }
     };
   };

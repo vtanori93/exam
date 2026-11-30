@@ -6,11 +6,15 @@ El portal usa el [PNG de la aplicación](../frontend/static/app-icon.png) en la 
 
 Vite sirve los TTF de Candara Regular y Bold desde el mismo origen. El layout precarga Regular y la hoja de estilos declara ambos pesos con `font-display: swap`. Los controles nativos y las dos interfaces de Swagger también usan Candara.
 
+El espacio exterior de las páginas y el relleno de paneles y diálogos usan el token `--space-5`, equivalente a 24 px por lado con la base de 16 px. En el portal, el contenido ocupa el ancho disponible entre el menú y el borde de la ventana. Los campos de texto, contraseñas, selecciones y opciones de formulario usan Candara Regular (400).
+
 La ruta `/docs` usa el fondo del navegador sin el degradado del portal. El tema de Swagger proviene de su hoja de estilos original. El portal aísla sus reglas de la interfaz de Swagger y aplica únicamente la familia tipográfica.
 
 El catálogo protegido en `/components` muestra botones, error de campo, selector, radios, insignias, alertas y carga. Los botones usan atributos HTML tipados y concentran variantes y envío pendiente. El selector tiene una lista propia con marca de selección, desplazamiento de la opción activa y cierre con Escape. La contraseña puede mostrarse u ocultarse. El paginador reúne el rango de resultados, selector de tamaño y saltos a primera, anterior, siguiente y última página. Mantiene los extremos y muestra puntos suspensivos donde omite números. En paneles angostos muestra el resumen de página. Durante la consulta conserva el rango confirmado y deshabilita los controles hasta recibir la respuesta. Los radios conservan semántica nativa y se envían con el formulario de estado. La fecha de registro la genera el servidor.
 
-En pantallas angostas el menú se abre en un cajón modal. En escritorio, el botón de la barra lateral alterna entre el menú completo y una barra compacta. Conserva el foco al alternar y vuelve a mostrar los enlaces y controles de sesión al expandir. El menú ofrece Directorio y Catálogo de componentes. El directorio presenta fichas en anchos de hasta 40 rem con correo, estado, registro y un enlace al detalle de 48 px de alto. Conserva la semántica de tabla y el botón «Nuevo cliente» lleva directo al formulario. En vistas más amplias, la tabla mantiene una región desplazable con teclado. Los controles principales usan un objetivo táctil de 48 px. El texto y los enlaces en tabla conservan densidad de lectura y cuentan con foco visible. [Patrones APG de W3C](https://www.w3.org/WAI/ARIA/apg/patterns/) · [Criterio de reflow](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html)
+En pantallas angostas el menú se abre en un cajón modal. En escritorio, el botón de la barra lateral alterna entre el menú completo y una barra compacta. El menú ofrece Directorio y Catálogo de componentes. Los enlaces mantienen los iconos y sus nombres accesibles al contraer la barra. El botón conserva el foco al alternar y los controles de sesión aparecen en el menú expandido. El directorio presenta fichas en anchos de hasta 40 rem con correo, estado, registro y un enlace al detalle de 48 px de alto. Conserva la semántica de tabla. En vistas más amplias, la tabla mantiene una región desplazable con teclado. Los controles principales usan un objetivo táctil de 48 px. El texto y los enlaces en tabla conservan densidad de lectura y cuentan con foco visible. [Patrones APG de W3C](https://www.w3.org/WAI/ARIA/apg/patterns/) · [Criterio de reflow](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html)
+
+«Nuevo cliente» abre `/customers/new`. El detalle del cliente muestra los datos y ofrece «Editar estado» para abrir `/customers/{customer_id}/edit`. Cada formulario tiene su encabezado, una opción para regresar a su pantalla de origen y un diálogo de resultado tras guardar. La confirmación de estado y el respaldo HTML se conservan en la página de edición.
 
 ## Verificación
 
@@ -18,13 +22,13 @@ El portal ofrece español de México (`es-MX`) e inglés de México (`en-MX`). E
 
 El indicador global cubre la página en blanco mientras se procesan solicitudes del portal, incluidas las acciones de formulario, los datos de navegación y Swagger del BFF. El ícono cambia de color sobre el mensaje centrado y permanece estático con movimiento reducido. El diálogo activo tiene prioridad y la telemetría de fondo queda fuera del indicador. Al terminar las solicitudes, se habilita la página y se recupera el foco cuando el control original sigue presente.
 
-Los botones habilitados del portal muestran una sombra interior y cambian de fondo al pulsarse. Con movimiento reducido, la respuesta visual conserva el color y la sombra.
+Los paneles y controles usan un solo contorno. El foco se dibuja dentro de ese contorno. Los botones cambian de fondo al pulsarse, incluso con movimiento reducido.
 
 Los campos de texto y los selectores propios requieren un placeholder en su contrato. Cada campo conserva su etiqueta visible y los radios y casillas identifican sus opciones con texto.
 
-Los errores de navegación y de envío se presentan mediante el diálogo compartido, con un mensaje en español y una acción de recuperación cuando aplica. Si la solicitud HTML se rechaza antes de montar SvelteKit, el servidor entrega una tarjeta de recuperación accesible desde el inicio del portal.
+El diálogo compartido presenta confirmaciones, avisos, errores, detalles de validación y resultados exitosos. Usa iconos y colores por tipo, permite cerrar con Escape y restaura el foco. Los resultados de formularios conservan un diálogo con enlace para cerrar sin JavaScript. Si la solicitud HTML se rechaza antes de montar SvelteKit, el servidor entrega una tarjeta de recuperación accesible desde el inicio del portal.
 
-- `make test-responsive` ejecuta Playwright en 320×568, 360×800, 390×844, 430×932, 768×1024, 820×1180, 1024×768, 1280×800, 1440×900 y 1920×1080. Comprueba reflow, filtro, detalle, login y contenedor de Swagger.
+- `make test-responsive` ejecuta Playwright en 320×568, 360×800, 390×844, 430×932, 768×1024, 820×1180, 1024×768, 1280×800, 1440×900 y 1920×1080. Comprueba reflow, filtro, menú colapsable, detalle, formularios, login y contenedor de Swagger.
 - `make quality-accessibility` usa axe-core y comprueba selección por teclado y retorno del foco.
 - `make test-visual` compara tres referencias PNG en Chromium Linux con movimiento reducido. `UPDATE_VISUAL=1 make test-visual` actualiza esas referencias cuando cambia intencionalmente el diseño.
 - `make quality-ui` reúne esos controles y comprueba el envío sanitizado de telemetría real del navegador.

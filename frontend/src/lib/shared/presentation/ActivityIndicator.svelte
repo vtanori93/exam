@@ -26,7 +26,7 @@
     z-index: var(--layer-activity);
     display: grid;
     place-items: center;
-    padding: var(--space-4);
+    padding: var(--space-5);
     background: var(--surface);
     color: var(--ink);
     text-align: center;

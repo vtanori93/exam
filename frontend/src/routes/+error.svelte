@@ -6,6 +6,7 @@
   import { errorDialog } from '#lib/shared/dialog/errors.ts';
   import { RequestProblem } from '#lib/shared/problem.ts';
   import { page } from '$app/state';
+  import DialogHost from '#lib/shared/dialog/DialogHost.svelte';
 
   const t = useTranslation();
   const title = $derived($t('Panel de clientes'));
@@ -35,12 +36,12 @@
 </script>
 
 <svelte:head><title>{`${title}`}</title></svelte:head>
-<main class="shell login">
+<main class="workspace">
   <section class="panel stack" aria-label={$t('Panel de clientes')}>
     <div class="brand-mark" aria-hidden="true"></div>
     <h1>{$t('Panel de clientes')}</h1>
     <noscript>
-      <p>{$t(notification.title)}. {$t(notification.message)}</p>
+      <DialogHost fallback={{ request: notification, href: home }} />
     </noscript>
     <a href={home}>{$t('Volver al portal')}</a>
   </section>

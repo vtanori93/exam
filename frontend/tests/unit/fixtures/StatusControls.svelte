@@ -5,7 +5,11 @@
   import LoadingState from '#lib/shared/presentation/LoadingState.svelte';
   import { provideLocale } from '#lib/shared/i18n/context.ts';
 
+  import { provideDialogs } from '#lib/shared/dialog/controller.ts';
+  import { resolve } from '$app/paths';
+
   provideLocale('en-MX');
+  provideDialogs();
 
   let {
     pending,
@@ -20,7 +24,7 @@
 
 <Button {pending} type="submit">Guardar</Button>
 <ActivityIndicator active={pending} />
-<FormMessage {success} {message} />
+<FormMessage {success} {message} href={resolve('/(protected)')} />
 {#if pending}
   <LoadingState message="Cargando" />
 {/if}

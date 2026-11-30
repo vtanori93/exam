@@ -5,13 +5,15 @@
   import SelectField from '#lib/shared/presentation/SelectField.svelte';
   import RadioGroup from '#lib/shared/presentation/RadioGroup.svelte';
   import LoadingState from '#lib/shared/presentation/LoadingState.svelte';
-  import FormMessage from '#lib/shared/FormMessage.svelte';
+  import { useDialogs } from '#lib/shared/dialog/controller.ts';
+  import { feedbackDialog } from '#lib/shared/dialog/errors.ts';
   import TextField from '#lib/shared/TextField.svelte';
   import StatusBadge from '#lib/modules/customers/presentation/StatusBadge.svelte';
   import { statuses } from '#lib/modules/customers/domain/customer.ts';
   import { formatStatus } from '#lib/modules/customers/presentation/format.ts';
 
   const t = useTranslation();
+  const dialogs = useDialogs();
   const title = $derived($t('Catálogo de componentes'));
 
   const options = $derived(
@@ -24,7 +26,7 @@
 </script>
 
 <svelte:head><title>{`${title}`}</title></svelte:head>
-<main class="shell workspace stack">
+<main class="workspace stack">
   <PageHeading title={$t('Catálogo de componentes')} />
   <section class="panel stack">
     <h2>{$t('Acciones y formularios')}</h2>
@@ -68,8 +70,36 @@
       {#each statuses as status (status)}<StatusBadge {status} />
       {/each}
     </div>
-    <FormMessage message={$t('El cliente fue registrado.')} success />
-    <FormMessage message={$t('El correo ya está registrado.')} />
+    <div class="example-actions">
+      <Button
+        variant="secondary"
+        onclick={() =>
+          void dialogs.open(
+            feedbackDialog('success', 'El cliente fue registrado.'),
+          )}
+      >
+        {$t('Mostrar mensaje de éxito')}
+      </Button>
+      <Button
+        variant="secondary"
+        onclick={() =>
+          void dialogs.open(
+            feedbackDialog('error', 'El correo ya está registrado.', [
+              { field: 'email', message: 'Ingresa un correo válido.' },
+            ]),
+          )}
+      >
+        {$t('Mostrar mensaje de error')}
+      </Button>
+    </div>
     <LoadingState message={$t('Cargando clientes…')} />
   </section>
 </main>
+
+<style>
+  .example-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+</style>

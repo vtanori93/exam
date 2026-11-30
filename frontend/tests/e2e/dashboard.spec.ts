@@ -28,8 +28,14 @@ test('guards pages and JSON routes, rejects origins and expired sessions', async
   page,
   context,
 }) => {
-  await page.goto('/');
-  await expect(page).toHaveURL(/\/login$/);
+  for (const path of [
+    '/',
+    '/customers/new',
+    '/customers/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee/edit',
+  ]) {
+    await page.goto(path);
+    await expect(page).toHaveURL(/\/login$/);
+  }
   expect((await page.request.get('/api/customers')).status()).toBe(401);
   const rejected = await page.request.post('/api/customers', {
     headers: { Origin: 'https://other.example' },
@@ -46,7 +52,9 @@ test('guards pages and JSON routes, rejects origins and expired sessions', async
   ]);
   await page.goto('/');
   await expect(page).toHaveURL(/\/login\?session=expired$/);
-  await expect(page.getByRole('status')).toContainText('Tu sesión terminó');
+  await expect(
+    page.getByRole('dialog', { name: 'Sesión vencida' }),
+  ).toContainText('Tu sesión terminó');
   expect(
     (await context.cookies()).some((item) => item.name === 'customer_session'),
   ).toBe(false);
@@ -60,7 +68,9 @@ test('guards pages and JSON routes, rejects origins and expired sessions', async
   ]);
   await page.goto('/components');
   await expect(page).toHaveURL(/\/login\?session=expired$/);
-  await expect(page.getByRole('status')).toContainText('Tu sesión terminó');
+  await expect(
+    page.getByRole('dialog', { name: 'Sesión vencida' }),
+  ).toContainText('Tu sesión terminó');
   expect(
     (await context.cookies()).some(
       (item) => item.name === 'customer_session_seen',
@@ -198,21 +208,19 @@ test('uses a private session and manages clients on a phone', async ({
   expect(
     await page.evaluate(() => [localStorage.length, sessionStorage.length]),
   ).toEqual([0, 0]);
-  await expect(
-    page.getByText('Aún no hay clientes registrados.'),
-  ).toBeVisible();
-  for (const placeholder of [
-    'Nombre o correo',
-    'Ej. Ana Pérez',
-    'Ej. ana@example.com',
-  ]) {
+  await expect(page.getByText('Mostrando 0 de 0 clientes')).toBeVisible();
+  await expect(page.getByPlaceholder('Nombre o correo')).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Estado' })).toContainText(
+    'Todos los estados',
+  );
+  await expect(page.getByLabel('Nombre', { exact: true })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Nuevo cliente' }).click();
+  await expect(page).toHaveURL(/\/customers\/new$/);
+  for (const placeholder of ['Ej. Ana Pérez', 'Ej. ana@example.com']) {
     await expect(
       page.getByPlaceholder(placeholder, { exact: true }),
     ).toBeVisible();
   }
-  await expect(page.getByRole('combobox', { name: 'Estado' })).toContainText(
-    'Todos los estados',
-  );
   expect(
     await page
       .getByLabel('Nombre', { exact: true })
@@ -226,14 +234,11 @@ test('uses a private session and manages clients on a phone', async ({
   await expect(page.getByLabel('Name', { exact: true })).toHaveValue(
     'María E2E',
   );
-  await expect(page.getByRole('combobox', { name: 'Status' })).toContainText(
-    'All statuses',
-  );
   await page.getByRole('button', { name: 'Español (MX)' }).click();
   await page.getByLabel('Correo electrónico').fill('maria-e2e@example.com');
   let createRequests = 0;
   await page.route(
-    (url) => url.pathname === '/',
+    (url) => url.pathname === '/customers/new',
     async (route) => {
       if (route.request().method() === 'POST') {
         createRequests += 1;
@@ -245,20 +250,33 @@ test('uses a private session and manages clients on a phone', async ({
     },
   );
   await page.getByRole('button', { name: 'Registrar cliente' }).click();
-  await expect(page.getByText('Cliente registrado.')).toBeVisible();
+  const createdDialog = page.getByRole('dialog', {
+    name: 'Operación completada',
+  });
+  await expect(createdDialog).toContainText('Cliente registrado.');
+  await createdDialog.getByRole('button', { name: 'Cerrar' }).click();
   expect(createRequests).toBe(1);
+  await page.getByRole('link', { name: 'Volver al directorio' }).click();
   await page.getByLabel('Buscar').fill('no coincide');
-  await expect(
-    page.getByText('No se encontraron coincidencias.'),
-  ).toBeVisible();
+  const noMatches = page.getByRole('dialog', { name: 'Directorio' });
+  await expect(noMatches).toContainText('No se encontraron coincidencias.');
+  await noMatches.getByRole('button', { name: 'Cerrar' }).click();
   await page.getByLabel('Buscar').fill('maria-e2e');
   await page.getByRole('combobox', { name: 'Estado', exact: true }).click();
   await page.getByRole('option', { name: 'Pendientes', exact: true }).click();
   await page.getByRole('link', { name: 'Ver detalle de María E2E' }).click();
+  await expect(
+    page.getByRole('radio', { name: 'Activo', exact: true }),
+  ).toHaveCount(0);
+  await page.getByRole('link', { name: 'Editar estado' }).click();
+  await expect(page).toHaveURL(/\/customers\/[^/]+\/edit$/);
   await page.getByRole('radio', { name: 'Activo', exact: true }).check();
   await page.getByRole('button', { name: 'Guardar estado' }).click();
   await page.getByRole('button', { name: 'Confirmar cambio' }).click();
-  await expect(page.getByText('Estado actualizado.')).toBeVisible();
+  const saved = page.getByRole('dialog', { name: 'Operación completada' });
+  await expect(saved).toContainText('Estado actualizado.');
+  await saved.getByRole('button', { name: 'Cerrar' }).click();
+  await page.getByRole('link', { name: 'Volver al detalle' }).click();
   await expect(
     page.locator('dd').getByText('Activo', { exact: true }),
   ).toBeVisible();
@@ -272,7 +290,9 @@ test('shows loading and API errors when refreshing a filter', async ({
 }) => {
   await signIn(page);
   await page.route('**/api/customers?status=ACTIVE', async (route) => {
-    await expect(page.getByText('Cargando clientes…')).toBeVisible();
+    await expect(
+      page.getByRole('progressbar', { name: 'Actividad del portal' }),
+    ).toBeVisible();
     await route.fulfill({
       status: 503,
       json: { message: 'API de prueba no disponible.', errors: [] },
@@ -285,7 +305,7 @@ test('shows loading and API errors when refreshing a filter', async ({
   );
 });
 
-test('submits login and creation with JavaScript disabled', async ({
+test('envía el acceso, el alta y la edición sin JavaScript', async ({
   browser,
   baseURL,
 }) => {
@@ -297,12 +317,28 @@ test('submits login and creation with JavaScript disabled', async ({
     const page = await context.newPage();
     await signIn(page);
     await expect(page.getByRole('table')).toBeVisible();
+    await page.getByRole('link', { name: 'Nuevo cliente' }).click();
     await page.getByLabel('Nombre', { exact: true }).fill('Ana sin JavaScript');
     await page.getByLabel('Correo electrónico').fill('ana-native@example.com');
     await page.getByRole('button', { name: 'Registrar cliente' }).click();
-    await expect(page.getByRole('status')).toHaveText('Cliente registrado.');
+    const result = page.getByRole('dialog', { name: 'Operación completada' });
+    await expect(result).toContainText('Cliente registrado.');
+    await result.getByRole('link', { name: 'Cerrar' }).click();
+    await page.getByRole('link', { name: 'Volver al directorio' }).click();
+    await page
+      .getByRole('link', { name: 'Ver detalle de Ana sin JavaScript' })
+      .click();
+    await page.getByRole('link', { name: 'Editar estado' }).click();
+    await page.getByRole('radio', { name: 'Activo', exact: true }).check();
+    await page
+      .getByRole('checkbox', { name: 'Confirmo el nuevo estado' })
+      .check();
+    await page.getByRole('button', { name: 'Guardar estado' }).click();
+    await expect(result).toContainText('Estado actualizado.');
+    await result.getByRole('link', { name: 'Cerrar' }).click();
+    await page.getByRole('link', { name: 'Volver al detalle' }).click();
     await expect(
-      page.getByRole('rowheader', { name: 'Ana sin JavaScript' }),
+      page.locator('dd').getByText('Activo', { exact: true }),
     ).toBeVisible();
   } finally {
     await context.close();
@@ -542,7 +578,7 @@ test('confirma una mutación una sola vez y Escape permite cancelar sin enviarla
     isRecord(reply) && reply.success === true ? reply.data : undefined;
   if (!isRecord(body) || typeof body.id !== 'string')
     throw new Error('Identificador inválido.');
-  await page.goto('/customers/' + body.id);
+  await page.goto('/customers/' + body.id + '/edit');
   await page.getByRole('radio', { name: 'Activo' }).check();
   let writes = 0;
   page.on('request', (request) => {
@@ -567,14 +603,18 @@ test('confirma una mutación una sola vez y Escape permite cancelar sin enviarla
   expect(writes).toBe(0);
   await save.click();
   await modal.getByRole('button', { name: 'Confirmar cambio' }).click();
-  await expect(page.getByText('Estado actualizado.')).toBeVisible();
+  const saved = page.getByRole('dialog', { name: 'Operación completada' });
+  await expect(saved).toContainText('Estado actualizado.');
+  await saved.getByRole('button', { name: 'Cerrar' }).click();
   expect(writes).toBe(1);
   await page.getByRole('radio', { name: 'Bloqueado', exact: true }).check();
   // El navegador elimina la cookie HttpOnly al alcanzar su Max-Age.
   await context.clearCookies({ name: 'customer_session' });
   await page.clock.fastForward(15 * 60 * 1000);
   await expect(page).toHaveURL(/\/login\?session=expired$/);
-  await expect(page.getByRole('status')).toContainText('Tu sesión terminó');
+  await expect(
+    page.getByRole('dialog', { name: 'Sesión vencida' }),
+  ).toContainText('Tu sesión terminó');
   expect((await context.cookies()).map(({ name }) => name)).not.toContain(
     'customer_session_seen',
   );

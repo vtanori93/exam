@@ -7,6 +7,8 @@
   import CustomersPage from '../../../src/routes/(protected)/+page.svelte';
   import CatalogPage from '../../../src/routes/(protected)/components/+page.svelte';
   import DetailPage from '../../../src/routes/(protected)/customers/[customer_id]/+page.svelte';
+  import EditPage from '../../../src/routes/(protected)/customers/[customer_id]/edit/+page.svelte';
+  import CreatePage from '../../../src/routes/(protected)/customers/new/+page.svelte';
   import type { Locale } from '../../../src/lib/shared/i18n/locale';
   import type { View } from './route-view';
   import { readable, type Readable } from 'svelte/store';
@@ -23,7 +25,7 @@
   } = $props();
   const view = $derived($updates ?? initial);
   const sessionRemainingMs = $derived(
-    view.name === 'customers' || view.name === 'detail'
+    'props' in view && 'sessionRemainingMs' in view.props.data
       ? view.props.data.sessionRemainingMs
       : undefined,
   );
@@ -45,6 +47,10 @@
         <CustomersPage {...view.props} />
       {:else if view.name === 'detail'}
         <DetailPage {...view.props} />
+      {:else if view.name === 'edit'}
+        <EditPage {...view.props} />
+      {:else if view.name === 'create'}
+        <CreatePage {...view.props} />
       {:else}
         <CatalogPage />
       {/if}

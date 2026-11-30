@@ -69,11 +69,11 @@
     color: var(--nav-text);
     inset: 0 auto 0 0;
     margin: 0;
-    inline-size: min(calc(100% - 1.5rem), var(--portal-nav-width));
+    inline-size: min(calc(100% - var(--space-5)), var(--portal-nav-width));
     block-size: 100%;
     max-block-size: 100%;
     border: 0;
-    padding: var(--space-4);
+    padding: var(--space-5);
     overflow: auto;
   }
   .drawer::backdrop {

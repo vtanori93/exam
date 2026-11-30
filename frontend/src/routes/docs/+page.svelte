@@ -10,7 +10,6 @@
   const title = $derived($t('Documentación de la API'));
   let container: HTMLDivElement;
   const dialogs = useDialogs();
-  let failed = $state(false);
 
   onMount(() => {
     let mounted = true;
@@ -29,10 +28,11 @@
           });
       })
       .catch(() => {
-        if (mounted) {
-          failed = true;
-          void dialogs.open(errorDialog('swagger', undefined));
-        }
+        if (mounted)
+          void dialogs.open({
+            ...errorDialog('swagger', undefined),
+            message: 'No se pudo cargar Swagger.',
+          });
       });
     return () => {
       mounted = false;
@@ -41,7 +41,7 @@
 </script>
 
 <svelte:head><title>{`${title}`}</title></svelte:head>
-<main class="shell workspace stack docs-page">
+<main class="workspace stack docs-page">
   <div><LanguageSwitch /></div>
   <a href={resolve('/(protected)')}>{$t('Volver al panel')}</a>
   <h1>{$t('Documentación de la API')}</h1>
@@ -50,6 +50,5 @@
       'Autoriza con tu usuario y contraseña para probar las operaciones del panel.',
     )}
   </p>
-  {#if failed}<p role="alert">{$t('No se pudo cargar Swagger.')}</p>{/if}
   <div class="docs-host" bind:this={container}></div>
 </main>

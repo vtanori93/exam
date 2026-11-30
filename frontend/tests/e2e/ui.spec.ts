@@ -81,12 +81,14 @@ test('responsive matrix keeps portal routes and selection inside the viewport', 
     await expect(
       guestPage.getByRole('button', { name: 'Ingresar' }),
     ).toBeVisible();
+    await expect(guestPage.getByRole('main')).toHaveCSS('padding', '24px');
     await noOverflow(guestPage);
     await page.setViewportSize({ width, height });
     await page.goto('/');
     await expect(
       page.getByRole('heading', { name: 'Clientes', exact: true }),
     ).toBeVisible();
+    await expect(page.getByRole('main')).toHaveCSS('padding', '24px');
     if (width === 320) {
       const menu = page.getByRole('button', { name: 'Abrir navegación' });
       await menu.click();
@@ -134,13 +136,51 @@ test('responsive matrix keeps portal routes and selection inside the viewport', 
       });
       await expect(expand).toBeFocused();
       await expect(expand).toHaveAttribute('aria-expanded', 'false');
-      await expect(navigation).toBeHidden();
+      const directory = navigation.getByRole('link', { name: 'Directorio' });
+      const catalog = navigation.getByRole('link', {
+        name: 'Catálogo de componentes',
+      });
+      await expect(catalog.locator('.nav-label')).toBeHidden();
+      await expect(catalog.locator('.material-icon')).toBeVisible();
       await noOverflow(page);
+      await catalog.click();
+      await expect(page).toHaveURL(/\/components$/);
+      await expect(expand).toHaveAttribute('aria-expanded', 'false');
+      const email = page.getByRole('textbox', { name: 'Correo electrónico' });
+      await expect(email).toHaveCSS('font-family', /^Candara/);
+      await expect(email).toHaveCSS('font-weight', '400');
+      await email.click({ trial: true });
+      await email.focus();
+      await expect(email).toBeFocused();
+      await expect(email).toHaveCSS('box-shadow', 'none');
+      await expect(email).toHaveCSS('outline-offset', '-2px');
+      await expect(page.getByRole('combobox', { name: 'Estado' })).toHaveCSS(
+        'font-weight',
+        '400',
+      );
+      await directory.click();
+      await expect(page).toHaveURL(/\/$/);
+      await expand.click({ trial: true });
       await expand.press('Space');
       await expect(collapse).toBeFocused();
       await expect(
         navigation.getByRole('link', { name: 'Directorio' }),
       ).toBeVisible();
+    }
+    if (width === 1920) {
+      const panel = page.getByRole('region', { name: 'Directorio' });
+      await expect(panel).toHaveCSS('padding', '24px');
+      const margins = await panel.evaluate((element) => {
+        const bounds = element.getBoundingClientRect();
+        const sidebar = document
+          .querySelector('.sidebar')
+          ?.getBoundingClientRect();
+        return {
+          left: bounds.left - (sidebar?.right ?? 0),
+          right: document.documentElement.clientWidth - bounds.right,
+        };
+      });
+      expect(margins).toEqual({ left: 24, right: 24 });
     }
     const filter = page.getByRole('combobox', { name: 'Estado' });
     await expect(filter).toHaveAttribute('aria-expanded', 'false');
@@ -161,6 +201,7 @@ test('responsive matrix keeps portal routes and selection inside the viewport', 
       await expect(
         page.getByRole('heading', { name: 'Nuevo cliente' }),
       ).toBeInViewport();
+      await expect(page.getByRole('main')).toHaveCSS('padding', '24px');
       await page.setViewportSize({ width: 568, height: 320 });
       await page.getByLabel('Nombre', { exact: true }).fill('Borrador móvil');
       await expect(page.getByLabel('Nombre', { exact: true })).toHaveValue(
@@ -170,18 +211,28 @@ test('responsive matrix keeps portal routes and selection inside the viewport', 
     }
     await noOverflow(page);
     await page.goto('/customers/' + id);
-    await expect(page.getByRole('radio', { name: 'Activo' })).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: 'Editar estado' }),
+    ).toBeVisible();
+    await expect(page.getByRole('radio', { name: 'Activo' })).toHaveCount(0);
     if ([320, 768, 1440].includes(width)) {
+      await page.getByRole('link', { name: 'Editar estado' }).click();
+      await expect(page).toHaveURL(/\/edit$/);
+      await expect(page.getByRole('main')).toHaveCSS('padding', '24px');
+      await noOverflow(page);
       await page.getByRole('radio', { name: 'Activo' }).check();
       await page.getByRole('button', { name: 'Guardar estado' }).click();
       await page.getByRole('button', { name: 'Confirmar cambio' }).click();
-      await expect(page.getByText('Estado actualizado.')).toBeVisible();
+      const saved = page.getByRole('dialog', { name: 'Operación completada' });
+      await expect(saved).toContainText('Estado actualizado.');
+      await saved.getByRole('button', { name: 'Cerrar' }).click();
     }
     await noOverflow(page);
     await page.goto('/docs');
     await expect(
       page.getByRole('heading', { name: 'Documentación de la API' }),
     ).toBeVisible();
+    await expect(page.locator('.docs-page')).toHaveCSS('padding', '24px');
     await noOverflow(page);
   }
   await guest.close();
@@ -463,7 +514,7 @@ test('los botones dan retroalimentación al mantenerlos pulsados', async ({
     await page.mouse.down();
     try {
       await expect(control).toHaveCSS('transform', /^matrix\(0\.98,/);
-      await expect(control).toHaveCSS('box-shadow', /inset/);
+      await expect(control).toHaveCSS('box-shadow', 'none');
     } finally {
       await page.mouse.move(0, 0);
       await page.mouse.up();

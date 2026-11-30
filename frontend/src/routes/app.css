@@ -47,9 +47,6 @@ body {
     background: var(--canvas);
     min-height: 100dvh;
   }
-  .portal .panel {
-    box-shadow: var(--shadow-card);
-  }
   .portal a,
   .panel a {
     color: var(--accent-hover);
@@ -63,10 +60,16 @@ body {
   dialog {
     font: inherit;
   }
+  input,
+  select,
+  option,
+  optgroup,
+  textarea,
+  .select-trigger {
+    font-weight: 400;
+  }
   button {
-    transition:
-      box-shadow var(--motion-fast),
-      transform var(--motion-fast) var(--ease);
+    transition: transform var(--motion-fast) var(--ease);
   }
   :where(
     .control-button,
@@ -78,7 +81,7 @@ body {
     min-height: var(--control);
     font-size: 1rem;
   }
-  .control-button {
+  :is(button, a).control-button {
     --press-background: var(--accent-hover);
     display: inline-flex;
     align-items: center;
@@ -89,11 +92,11 @@ body {
     cursor: pointer;
     padding: var(--space-2) var(--space-4);
     font-weight: 700;
+    text-decoration: none;
   }
   @media (hover: hover) and (pointer: fine) {
     .control-button:hover:not(:disabled, :active, [data-pressed]) {
       background: var(--accent-hover);
-      box-shadow: var(--shadow-card);
       transform: translateY(-1px);
     }
     .control-button.secondary:hover:not(:disabled, :active, [data-pressed]) {
@@ -119,7 +122,6 @@ body {
       [aria-busy='true']
     ) {
     background: var(--press-background, var(--accent-selected));
-    box-shadow: inset 0 2px 4px rgb(8 23 57 / 24%);
     transform: var(--button-press-transform, translateY(1px) scale(0.98));
     transition-duration: 0s;
     &.secondary {
@@ -128,7 +130,7 @@ body {
   }
   :focus-visible {
     outline: 2px solid var(--focus-on-app);
-    outline-offset: 2px;
+    outline-offset: -2px;
   }
   :where(.panel, dialog) :focus-visible {
     outline-color: var(--focus);
@@ -149,10 +151,10 @@ body {
   :where(input:not([type='radio']), .native-select):focus,
   .select-trigger:focus-visible {
     border-color: var(--accent);
-    box-shadow: var(--focus-ring);
   }
   input[aria-invalid='true'] {
     border-color: var(--error);
+    outline-color: var(--error);
   }
   input::placeholder,
   textarea::placeholder {
@@ -163,12 +165,11 @@ body {
   :where(input:read-only, input:disabled, select:disabled) {
     background: var(--canvas);
   }
-  .shell {
-    width: min(100% - 2rem, 82rem);
-    margin-inline: auto;
-  }
   .workspace {
-    padding-block: var(--space-5);
+    padding: var(--space-5);
+  }
+  .workspace.stack {
+    row-gap: var(--space-5);
   }
   .muted {
     margin-top: var(--space-2);
@@ -177,11 +178,10 @@ body {
   .panel {
     color: var(--ink);
     border-radius: var(--radius-panel);
-    padding: clamp(1rem, 2vw, 1.5rem);
+    padding: var(--space-5);
     background: var(--surface);
     border: 1px solid var(--line);
     min-width: 0;
-    box-shadow: var(--shadow-panel);
   }
   .stack {
     display: grid;
@@ -194,19 +194,6 @@ body {
     font-size: var(--text-label);
     font-weight: 700;
     min-width: 0;
-  }
-  .field-error {
-    color: var(--error);
-  }
-  .notice {
-    background: var(--error-soft);
-    color: var(--error);
-    padding: var(--space-3);
-    border-radius: var(--radius-control);
-  }
-  .notice.success {
-    background: var(--success-soft);
-    color: var(--success);
   }
   .topbar {
     background: var(--nav);
@@ -249,8 +236,10 @@ body {
   .nav-link {
     display: flex;
     align-items: center;
+    gap: var(--space-2);
     min-height: var(--control);
     overflow-wrap: anywhere;
+    border: 1px solid transparent;
     border-radius: var(--radius-control);
     padding-inline: var(--space-3);
     text-decoration: none;
@@ -260,25 +249,12 @@ body {
     background: var(--nav-hover);
   }
   .nav-link[aria-current='page'] {
-    box-shadow: inset 3px 0 var(--focus-on-app);
-  }
-  .dashboard {
-    display: grid;
-    gap: var(--space-4);
-    align-items: start;
+    border-color: var(--focus-on-app);
   }
   .toolbar {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-3);
-  }
-  .empty-state {
-    border: 1px dashed var(--control-line);
-    border-radius: var(--radius-control);
-    background: var(--canvas);
-    color: var(--muted);
-    padding: var(--space-4);
-    text-align: center;
   }
   .table-wrap {
     overflow: auto;
@@ -306,9 +282,6 @@ body {
   }
   .customer-table time {
     font-variant-numeric: tabular-nums;
-  }
-  .detail {
-    width: min(100%, 45rem);
   }
   dt {
     font-weight: 700;
@@ -346,14 +319,6 @@ body {
     .portal {
       display: grid;
       grid-template-columns: var(--portal-nav-width) minmax(0, 1fr);
-    }
-    .workspace {
-      padding-block: var(--space-6);
-    }
-  }
-  @media (min-width: 75rem) {
-    .dashboard {
-      grid-template-columns: minmax(0, 1fr) minmax(15rem, 19rem);
     }
   }
   @media (prefers-reduced-motion: reduce) {

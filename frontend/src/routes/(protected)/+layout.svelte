@@ -12,7 +12,7 @@
   import type { LayoutProps } from './$types';
 
   const t = useTranslation();
-  const navigationId = $props.id();
+  const sidebarFooterId = $props.id();
   let { data, children }: LayoutProps = $props();
   let enhanced = $state(false);
   let collapsed = $state(false);
@@ -52,18 +52,24 @@
     <a
       class="nav-link"
       href={resolve('/(protected)')}
+      aria-label={$t('Directorio')}
+      title={$t('Directorio')}
       aria-current={page.route.id === '/(protected)' ? 'page' : undefined}
     >
-      {$t('Directorio')}
+      <MaterialIcon name="group" />
+      <span class="nav-label">{$t('Directorio')}</span>
     </a>
     <a
       class="nav-link"
       href={resolve('/(protected)/components')}
+      aria-label={$t('Catálogo de componentes')}
+      title={$t('Catálogo de componentes')}
       aria-current={page.route.id === '/(protected)/components'
         ? 'page'
         : undefined}
     >
-      {$t('Catálogo de componentes')}
+      <MaterialIcon name="grid_view" />
+      <span class="nav-label">{$t('Catálogo de componentes')}</span>
     </a>
   </nav>
 {/snippet}
@@ -87,7 +93,7 @@
         aria-label={toggleLabel}
         title={toggleLabel}
         aria-expanded={!collapsed}
-        aria-controls={navigationId}
+        aria-controls={sidebarFooterId}
         disabled={!enhanced}
         onclick={() => {
           collapsed = !collapsed;
@@ -96,18 +102,16 @@
         <MaterialIcon name={collapsed ? 'chevron_right' : 'chevron_left'} />
       </button>
     </div>
-    <div id={navigationId} class="sidebar-body" hidden={collapsed}>
-      {@render links()}
-      <div class="sidebar-footer">
-        <div class="account">
-          <span class="avatar" aria-hidden="true">
-            {data.identity.username.slice(0, 1).toUpperCase()}
-          </span>
-          <strong>{data.identity.username}</strong>
-        </div>
-        <LanguageSwitch />
-        {@render logout()}
+    {@render links()}
+    <div id={sidebarFooterId} class="sidebar-footer" hidden={collapsed}>
+      <div class="account">
+        <span class="avatar" aria-hidden="true">
+          {data.identity.username.slice(0, 1).toUpperCase()}
+        </span>
+        <strong>{data.identity.username}</strong>
       </div>
+      <LanguageSwitch />
+      {@render logout()}
     </div>
   </aside>
 
@@ -125,7 +129,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2) var(--space-3);
-    padding: var(--space-2) var(--space-4);
+    padding: var(--space-5);
     border-block-end: 1px solid var(--glass-line);
   }
   .mobile-actions,
@@ -146,7 +150,7 @@
     display: none;
   }
   .menu-links,
-  .sidebar-footer {
+  .sidebar-footer:not([hidden]) {
     display: grid;
     gap: var(--space-2);
   }
@@ -166,7 +170,7 @@
       gap: var(--space-5);
       block-size: 100dvh;
       overflow: auto;
-      padding: var(--space-5) var(--space-4);
+      padding: var(--space-5);
     }
     .sidebar-heading {
       display: flex;
@@ -177,23 +181,21 @@
     .sidebar-heading button:disabled {
       visibility: hidden;
     }
-    .sidebar-body:not([hidden]) {
-      display: flex;
-      flex: 1;
-      flex-direction: column;
-      gap: var(--space-5);
-    }
     .portal.collapsed {
-      grid-template-columns: 4.5rem minmax(0, 1fr);
-    }
-    .collapsed .sidebar {
-      padding-inline: var(--space-3);
+      grid-template-columns:
+        calc(var(--control) + 2 * var(--space-5))
+        minmax(0, 1fr);
     }
     .collapsed .sidebar-heading {
       flex-direction: column;
     }
-    .collapsed .sidebar .brand-name {
+    .collapsed .sidebar .brand-name,
+    .collapsed .sidebar .nav-label {
       display: none;
+    }
+    .collapsed .sidebar .nav-link {
+      justify-content: center;
+      padding-inline: 0;
     }
     .sidebar-footer {
       margin-block-start: auto;

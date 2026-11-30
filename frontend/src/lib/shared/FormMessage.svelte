@@ -1,15 +1,46 @@
 <script lang="ts">
-  import { useTranslation } from '#lib/shared/i18n/context.ts';
+  import { onMount } from 'svelte';
+  import type { ResolvedPathname } from '$app/types';
+  import { useDialogs, type DialogRequest } from './dialog/controller';
+  import { feedbackDialog } from './dialog/errors';
+  import DialogHost from './dialog/DialogHost.svelte';
 
-  const t = useTranslation();
+  const dialogs = useDialogs();
   let {
     message,
     success = false,
-  }: { message?: string | undefined; success?: boolean | undefined } = $props();
+    info = false,
+    details,
+    title,
+    href,
+  }: {
+    message?: string | undefined;
+    success?: boolean | undefined;
+    info?: boolean;
+    details?: DialogRequest['details'];
+    title?: string;
+    href: ResolvedPathname;
+  } = $props();
+  const fallback = $derived.by(() => {
+    if (!message) return undefined;
+    return {
+      href,
+      request: feedbackDialog(
+        info ? 'info' : success ? 'success' : 'error',
+        message,
+        details,
+        title,
+      ),
+    };
+  });
+
+  onMount(() => {
+    if (fallback) void dialogs.open(fallback.request);
+  });
 </script>
 
-{#if message}
-  <p class:success class="notice" role={success ? 'status' : 'alert'}>
-    {$t(message)}
-  </p>
+{#if fallback}
+  <noscript>
+    <DialogHost {fallback} />
+  </noscript>
 {/if}

@@ -7,6 +7,7 @@
   import SelectField from '#lib/shared/presentation/SelectField.svelte';
   import { provideLocale } from '#lib/shared/i18n/context.ts';
   import { untrack } from 'svelte';
+  import { resolve } from '$app/paths';
   import '../../../src/routes/app.css';
 
   let {
@@ -15,18 +16,20 @@
     disabled = false,
     value = '',
     initialDialog,
+    staticDialog = false,
   }: {
     options: { value: string; text: string }[];
     select: (value: string) => void;
     disabled?: boolean;
     value?: string;
     initialDialog?: DialogRequest;
+    staticDialog?: boolean;
   } = $props();
 
   provideLocale('es-MX');
   const dialogs = provideDialogs();
   const dialog = untrack(() => initialDialog);
-  if (dialog) void dialogs.open(dialog);
+  if (dialog && !untrack(() => staticDialog)) void dialogs.open(dialog);
   let enabled = $state(true);
   const selectValue = (next: string) => {
     value = next;
@@ -74,4 +77,10 @@
     <span aria-hidden="true" data-option={item}></span>
   {/snippet}
 </SelectField>
-<DialogHost />
+{#if staticDialog && initialDialog}
+  <DialogHost
+    fallback={{ request: initialDialog, href: resolve('/(protected)') }}
+  />
+{:else}
+  <DialogHost />
+{/if}

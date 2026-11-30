@@ -23,7 +23,7 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function fieldError(value: unknown): value is Problem['errors'][number] {
+export function fieldError(value: unknown): value is Problem['errors'][number] {
   return (
     isRecord(value) &&
     typeof value.field === 'string' &&

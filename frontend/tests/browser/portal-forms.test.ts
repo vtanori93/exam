@@ -84,14 +84,18 @@ function action() {
 it('permite ver y ocultar la contraseña con una etiqueta accesible', async () => {
   await page.viewport(1280, 720);
   login(undefined, true);
+  const notice = page.getByRole('dialog', { name: 'Sesión vencida' });
+  await expect
+    .element(
+      notice.getByText('Tu sesión terminó. Ingresa de nuevo para continuar.', {
+        exact: true,
+      }),
+    )
+    .toBeVisible();
+  await notice.getByRole('button', { name: 'Cerrar' }).click();
   await expect
     .element(page.getByRole('textbox', { name: 'Usuario' }))
     .toHaveFocus();
-  await expect
-    .element(
-      page.getByText('Tu sesión terminó. Ingresa de nuevo para continuar.'),
-    )
-    .toBeVisible();
   const field = page.getByPlaceholder('Tu contraseña');
   await field.fill('synthetic-password');
   await expect.element(field).toHaveAttribute('type', 'password');
@@ -243,9 +247,76 @@ const session = {
   sessionRemainingMs: undefined,
 } as const;
 
-it('distingue cancelar y confirmar un cambio en el formulario de estado', async () => {
+it('prioriza el resultado del formulario cuando también venció la sesión', async () => {
+  open({
+    name: 'login',
+    props: {
+      params: {},
+      data: { sessionExpired: true, locale: 'es-MX' },
+      form: {
+        username: 'test@example.com',
+        message: 'Revisa tus credenciales.',
+      },
+    },
+  });
+  const notice = page.getByRole('alertdialog');
+  await expect
+    .element(notice.getByText('Revisa tus credenciales.'))
+    .toBeVisible();
+  expect(
+    page.getByRole('dialog', { name: 'Sesión vencida' }).elements(),
+  ).toHaveLength(0);
+});
+
+it.each(['create', 'edit'] as const)(
+  'presenta los detalles de un formulario %s tras una carga completa',
+  async (name) => {
+    const form = {
+      message: 'Revisa los datos.',
+      errors: [
+        {
+          field: name === 'create' ? 'email' : 'status',
+          message: 'Corrige este valor.',
+        },
+      ],
+    };
+    if (name === 'create')
+      open({ name, props: { data: session, params: {}, form } });
+    else
+      open({
+        name,
+        props: {
+          data: { ...session, customer },
+          params: { customer_id: customer.id },
+          form,
+        },
+      });
+    const notice = page.getByRole('alertdialog');
+    await expect.element(notice.getByText('Corrige este valor.')).toBeVisible();
+    await notice.getByRole('button', { name: 'Cerrar' }).click();
+  },
+);
+
+it('muestra el detalle en modo de consulta y enlaza a su página de edición', async () => {
   open({
     name: 'detail',
+    props: {
+      data: { ...session, customer },
+      params: { customer_id: customer.id },
+    },
+  });
+  await expect
+    .element(page.getByRole('heading', { name: customer.name }))
+    .toBeVisible();
+  await expect
+    .element(page.getByRole('link', { name: 'Editar estado' }))
+    .toHaveAttribute('href', '/customers/synthetic-customer/edit');
+  expect(page.getByRole('radio').elements()).toHaveLength(0);
+});
+
+it('distingue cancelar y confirmar un cambio en el formulario de estado', async () => {
+  open({
+    name: 'edit',
     props: {
       data: { ...session, customer },
       form: null,
@@ -264,6 +335,10 @@ it('distingue cancelar y confirmar un cambio en el formulario de estado', async 
   expect(first.input.formData.has('confirmed')).toBe(false);
 
   const second = action();
+  second.input.submitter = second.input.formElement.querySelector(
+    'button:not([type]), button[type="submit"]',
+  );
+  second.input.submitter?.focus();
   const accepted = second.submit(second.input);
   await dialog.getByRole('button', { name: 'Confirmar cambio' }).click();
   const finish = await accepted;
@@ -271,19 +346,24 @@ it('distingue cancelar y confirmar un cambio en el formulario de estado', async 
   expect(second.input.formData.get('confirmed')).toBe('true');
   expect(second.input.formData.get('status')).toBe('ACTIVE');
   const update = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
-  await finish({
+  const done = finish({
     ...second.input,
     result: {
       type: 'success',
       status: 200,
-      location: '/customers/synthetic-customer',
+      location: '/customers/synthetic-customer/edit',
+      data: { message: 'Estado actualizado.' },
     },
     update,
   });
+  const success = page.getByRole('dialog', { name: 'Operación completada' });
+  await expect.element(success.getByText('Estado actualizado.')).toBeVisible();
+  await success.getByRole('button', { name: 'Cerrar' }).click();
+  await done;
   expect(update).toHaveBeenCalledWith({ reset: false });
   await expect
     .element(page.getByRole('button', { name: 'Guardar estado' }))
-    .toBeEnabled();
+    .toHaveFocus();
 });
 
 function directoryRoute(status = 0, retryUntil?: number, total = 51) {
@@ -350,9 +430,13 @@ it('reinicia la página al buscar y sustituye la tabla por el estado vacío de l
   await page
     .getByRole('searchbox', { name: 'Buscar' })
     .fill('Sin coincidencia');
+  const notice = page.getByRole('dialog', { name: 'Directorio' });
   await expect
-    .element(page.getByText('No se encontraron coincidencias.'))
+    .element(
+      notice.getByText('No se encontraron coincidencias.', { exact: true }),
+    )
     .toBeVisible();
+  await notice.getByRole('button', { name: 'Cerrar' }).click();
   expect(request?.searchParams.get('search')).toBe('Sin coincidencia');
   expect(request?.searchParams.has('page')).toBe(false);
   await expect
@@ -441,9 +525,13 @@ it('aplica el filtro y el tamaño de página y distingue una página fuera de ra
     '?status=ACTIVE&page_size=50',
   );
   await page.getByRole('button', { name: 'Última página' }).click();
+  const notice = page.getByRole('dialog', { name: 'Directorio' });
   await expect
-    .element(page.getByText('Esta página ya no está disponible.'))
+    .element(
+      notice.getByText('Esta página ya no está disponible.', { exact: true }),
+    )
     .toBeVisible();
+  await notice.getByRole('button', { name: 'Cerrar' }).click();
   await page.getByRole('button', { name: 'Anterior' }).click();
   await expect
     .element(page.getByRole('button', { name: 'Página 1', exact: true }))
@@ -517,7 +605,7 @@ it('reemplaza una consulta obsoleta y reconcilia cambios en segundo plano sin va
   );
   refreshDirectory();
   await expect
-    .element(page.getByText('No se encontraron coincidencias.'))
+    .element(page.getByText('Mostrando 0 de 0 clientes'))
     .toBeVisible();
   respond.mockResolvedValueOnce(new Response(null, { status: 401 }));
   refreshDirectory();
@@ -529,7 +617,7 @@ it('reemplaza una consulta obsoleta y reconcilia cambios en segundo plano sin va
 });
 
 it('conserva un alta pendiente y presenta los errores de campo devueltos por el servidor', async () => {
-  directory();
+  open({ name: 'create', props: { data: session, params: {}, form: null } });
   await page.getByPlaceholder('Ej. Ana Pérez').fill('Ana');
   await page.getByPlaceholder('Ej. ana@example.com').fill('ana@example.test');
   const { input, submit } = action();
@@ -539,10 +627,11 @@ it('conserva un alta pendiente y presenta los errores de campo devueltos por el 
     .element(page.getByRole('button', { name: 'Registrando…' }))
     .toBeDisabled();
   const update = vi.fn<() => Promise<void>>().mockImplementation(() => {
-    const next: Extract<View, { name: 'customers' }> = {
-      ...directoryRoute(),
+    const next: View = {
+      name: 'create',
       props: {
-        ...directoryRoute().props,
+        data: session,
+        params: {},
         form: {
           name: 'Ana',
           email: 'ana@example.test',
@@ -563,19 +652,30 @@ it('conserva un alta pendiente y presenta los errores de campo devueltos por el 
       type: 'failure',
       status: 409,
       location: '/',
-      data: { requestId: 'synthetic-id' },
+      data: {
+        requestId: 'synthetic-id',
+        errors: [
+          { field: 'name', message: 'Revisa el nombre.' },
+          { field: 'email', message: 'Correo duplicado.' },
+          { field: '', message: 'Verifica el registro.' },
+        ],
+      },
     },
     update,
   });
   const dialog = page.getByRole('alertdialog');
-  await expect.element(dialog).toBeVisible();
+  await expect
+    .element(dialog.getByText('Correo duplicado.', { exact: true }))
+    .toBeVisible();
   await userEvent.keyboard('{Escape}');
   await result;
   expect(update).toHaveBeenCalledWith({ reset: true });
   await expect
     .element(page.getByRole('button', { name: 'Registrar cliente' }))
     .toBeEnabled();
-  await expect.element(page.getByText('Correo duplicado.')).toBeVisible();
+  await expect
+    .element(page.getByPlaceholder('Ej. ana@example.com'))
+    .toHaveAttribute('aria-invalid', 'true');
 });
 
 it('renderiza los estados del catálogo y recupera el foco después de cerrar la navegación', async () => {
@@ -591,6 +691,23 @@ it('renderiza los estados del catálogo y recupera el foco después de cerrar la
   await selector.click();
   await userEvent.keyboard('{ArrowDown}{Escape}');
   await expect.element(selector).toHaveAttribute('aria-expanded', 'false');
+
+  const successButton = page.getByRole('button', {
+    name: 'Mostrar mensaje de éxito',
+  });
+  await successButton.click();
+  const success = page.getByRole('dialog', { name: 'Operación completada' });
+  await expect
+    .element(success.getByText('El cliente fue registrado.', { exact: true }))
+    .toBeVisible();
+  await success.getByRole('button', { name: 'Cerrar' }).click();
+  await expect.element(successButton).toHaveFocus();
+  await page.getByRole('button', { name: 'Mostrar mensaje de error' }).click();
+  const failure = page.getByRole('alertdialog');
+  await expect
+    .element(failure.getByText('Ingresa un correo válido.', { exact: true }))
+    .toBeVisible();
+  await failure.getByRole('button', { name: 'Cerrar' }).click();
 
   const navigation = page.getByRole('button', { name: 'Abrir navegación' });
   await navigation.click();
@@ -633,6 +750,21 @@ it('pliega la barra lateral con el teclado y restaura el menú sin perder el foc
   await expect.element(expand).toHaveAttribute('aria-expanded', 'false');
   await expect.element(expand).toHaveFocus();
   expect(document.getElementById(panelId)?.hidden).toBe(true);
+  const directoryLink = navigation.getByRole('link', { name: 'Directorio' });
+  const catalogLink = navigation.getByRole('link', {
+    name: 'Catálogo de componentes',
+  });
+  await expect.element(directoryLink).toBeVisible();
+  await expect.element(catalogLink).toBeVisible();
+  expect(
+    directoryLink.element().querySelector('.material-icon.group'),
+  ).not.toBeNull();
+  expect(
+    catalogLink.element().querySelector('.material-icon.grid_view'),
+  ).not.toBeNull();
+  const label = catalogLink.element().querySelector('.nav-label');
+  if (!label) throw new Error('Falta la etiqueta del catálogo.');
+  expect(getComputedStyle(label).display).toBe('none');
   expect(width()).toBeLessThan(expandedWidth);
   await userEvent.keyboard('{Space}');
   await expect.element(toggle).toHaveFocus();
@@ -712,9 +844,9 @@ it('observa envíos POST nativos del mismo origen hasta el regreso de la página
   await vi.waitFor(() => expect(root?.hasAttribute('inert')).toBe(false));
 });
 
-function detailRoute(sessionRemainingMs?: number): View {
+function editRoute(sessionRemainingMs?: number): View {
   return {
-    name: 'detail',
+    name: 'edit',
     props: {
       data: { ...session, customer, sessionRemainingMs },
       form: null,
@@ -724,7 +856,7 @@ function detailRoute(sessionRemainingMs?: number): View {
 }
 
 it('pide confirmación al salir con un cambio de estado pendiente', async () => {
-  open(detailRoute());
+  open(editRoute());
   await expect
     .element(page.getByRole('radio', { name: 'Pendiente' }))
     .toBeChecked();
@@ -766,7 +898,7 @@ it('pide confirmación al salir con un cambio de estado pendiente', async () => 
 });
 
 it('redirige al login cuando vence la sesión con el portal abierto', async () => {
-  open(detailRoute(5));
+  open(editRoute(5));
   await vi.waitFor(() =>
     expect(goto).toHaveBeenCalledWith('/login?session=expired', {
       replaceState: true,
@@ -783,17 +915,24 @@ it('recupera un directorio inaccesible y conserva el filtro al volver a cargar d
   directory(503, Date.now() - 1);
   const dialog = page.getByRole('alertdialog');
   await dialog.getByRole('button', { name: 'Volver a intentar' }).click();
+  const notice = page.getByRole('dialog', { name: 'Directorio' });
   await expect
-    .element(page.getByText('Aún no hay clientes registrados.'))
+    .element(
+      notice.getByText('No se encontraron coincidencias.', { exact: true }),
+    )
     .toBeVisible();
+  await notice.getByRole('button', { name: 'Cerrar' }).click();
   await page.getByRole('combobox', { name: 'Estado', exact: true }).click();
   await page.getByRole('option', { name: 'Activos' }).click();
   await expect
-    .element(page.getByText('No se encontraron coincidencias.'))
+    .element(
+      notice.getByText('No se encontraron coincidencias.', { exact: true }),
+    )
     .toBeVisible();
+  await notice.getByRole('button', { name: 'Cerrar' }).click();
   updates.set(directoryRoute());
   await expect
-    .element(page.getByText('No se encontraron coincidencias.'))
+    .element(page.getByText('Mostrando 0 de 0 clientes'))
     .toBeVisible();
   expect(respond).toHaveBeenCalledTimes(2);
 });
@@ -898,7 +1037,7 @@ it('tolera que el formulario de acceso se desmonte después de navegar', async (
 });
 
 it('ignora eventos de cambio que no provienen del selector de estado', async () => {
-  open(detailRoute());
+  open(editRoute());
   flushSync();
   const [form] = vi.mocked(enhance).mock.calls[0] ?? [];
   if (!form) throw new Error('Falta el formulario de estado.');

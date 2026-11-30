@@ -8,14 +8,13 @@
   import { onMount, untrack } from 'svelte';
   import { watchCustomerChanges } from '#lib/modules/customers/infrastructure/events.ts';
   import { resolve } from '$app/paths';
-  import { enhance } from '$app/forms';
   import { goto } from '$app/navigation';
   import type { PageProps } from './$types';
   import CustomerTable from '#lib/modules/customers/presentation/CustomerTable.svelte';
   import { listCustomers } from '#lib/modules/customers/application/queries.ts';
   import { customerApi } from '#lib/modules/customers/infrastructure/http.ts';
   import { useDialogs } from '#lib/shared/dialog/controller.ts';
-  import { errorDialog } from '#lib/shared/dialog/errors.ts';
+  import { errorDialog, feedbackDialog } from '#lib/shared/dialog/errors.ts';
   import {
     isStatus,
     pageSizes,
@@ -24,23 +23,16 @@
     CustomerPage,
     PageSize,
   } from '#lib/modules/customers/domain/customer.ts';
-  import FormMessage from '#lib/shared/FormMessage.svelte';
   import TextField from '#lib/shared/TextField.svelte';
-  import { submission } from '#lib/shared/submission.ts';
   import { reportTask } from '#lib/shared/presentation/browser-telemetry.ts';
   import { RequestProblem, retryMessage } from '#lib/shared/problem.ts';
 
   const t = useTranslation();
   const title = $derived($t('Clientes | Panel de clientes'));
 
-  let { data, form }: PageProps = $props();
+  let { data }: PageProps = $props();
   let query = $state('');
   let filter = $state('');
-  const emptyMessage = $derived(
-    filter || query.trim()
-      ? $t('No se encontraron coincidencias.')
-      : $t('Aún no hay clientes registrados.'),
-  );
   let pageNumber = $state(1);
   let pageSize: PageSize = $state(25);
   let listPending = $state(false);
@@ -54,18 +46,9 @@
     pagerResult ?? { ...data.customers, page: 1, size: 25 as const },
   );
   const dialogs = useDialogs();
-  let pending = $state(false);
   let listing = $state<Promise<{ value: CustomerPage; status: number }> | null>(
     null,
   );
-  const submit = submission({
-    operation: 'create-customer',
-    retryUntil: () => form?.retryUntil,
-    setPending: (value) => {
-      pending = value;
-    },
-    reset: true,
-  });
   const filters = $derived([
     { value: '', text: $t('Todos') },
     { value: 'ACTIVE', text: $t('Activos') },
@@ -124,8 +107,20 @@
     )
       .then(
         (value) => {
-          if (!background && version === requestVersion)
+          if (!background && version === requestVersion) {
             reportTask('customer-list', true, started);
+            if (!value.items.length)
+              void dialogs.open(
+                feedbackDialog(
+                  'info',
+                  value.total
+                    ? 'Esta página ya no está disponible.'
+                    : 'No se encontraron coincidencias.',
+                  [],
+                  'Directorio',
+                ),
+              );
+          }
           return { value, status: 0 };
         },
         (failure: unknown) => {
@@ -214,129 +209,74 @@
 </script>
 
 <svelte:head><title>{`${title}`}</title></svelte:head>
-<main class="shell workspace stack">
+<main class="workspace stack">
   <PageHeading
     title={$t('Clientes')}
     description={$t('Consulta, registra y actualiza a tus clientes.')}
-  />
-  <a class="control-button secondary mobile-create" href="#new-customer">
-    {$t('Nuevo cliente')}
-  </a>
-  <div class="dashboard">
-    <section class="panel stack" aria-labelledby="directory">
-      <h2 id="directory">{$t('Directorio')}</h2>
-      <div class="toolbar">
-        <div class="field">
-          <TextField
-            name="customerSearch"
-            icon="search"
-            label={$t('Buscar')}
-            type="search"
-            bind:value={query}
-            maxlength={254}
-            oninput={search}
-            required={false}
-            placeholder={$t('Nombre o correo')}
-          />
-        </div>
-        <SelectField
-          label={$t('Estado')}
-          placeholder={$t('Todos los estados')}
-          value={filter}
-          options={filters}
-          onSelect={(value: string) => {
-            filter = value;
-            pageNumber = 1;
-            loadList();
-          }}
+  >
+    {#snippet actions()}
+      <a class="control-button" href={resolve('/(protected)/customers/new')}>
+        {$t('Nuevo cliente')}
+      </a>
+    {/snippet}
+  </PageHeading>
+  <section class="panel stack" aria-labelledby="directory">
+    <h2 id="directory">{$t('Directorio')}</h2>
+    <div class="toolbar">
+      <div class="field">
+        <TextField
+          name="customerSearch"
+          icon="search"
+          label={$t('Buscar')}
+          type="search"
+          bind:value={query}
+          maxlength={254}
+          oninput={search}
+          required={false}
+          placeholder={$t('Nombre o correo')}
         />
       </div>
-      {#await listing ?? data.customers}
-        <LoadingState message={$t('Cargando clientes…')} />
-      {:then result}
-        {#if result.status}
-          <Button variant="secondary" onclick={() => loadList()}>
-            {$t('Reintentar consulta')}
-          </Button>
-        {:else if result.value.items.length}
-          <CustomerTable customers={result.value.items} />
-        {:else if result.value.total}
-          <p class="empty-state" role="status">
-            {$t('Esta página ya no está disponible.')}
-          </p>
-        {:else}
-          <p class="empty-state" role="status">
-            {emptyMessage}
-          </p>
-        {/if}
-      {/await}
-      {#if !pager.status}
-        <Paginator
-          page={pager.page}
-          size={pager.size}
-          total={pager.value.total}
-          count={pager.value.items.length}
-          sizes={pageSizes}
-          loading={listPending}
-          onPage={(next: number) => {
-            pageNumber = next;
-            loadList();
-          }}
-          onSize={(size: PageSize) => {
-            pageSize = size;
-            pageNumber = 1;
-            loadList();
-          }}
-        />
-      {/if}
-    </section>
-    <section id="new-customer" class="panel stack" aria-labelledby="new">
-      <h2 id="new">{$t('Nuevo cliente')}</h2>
-      <form class="stack" method="POST" novalidate use:enhance={submit}>
-        <FormMessage message={form?.message} success={form?.success} />
-        <div class="field">
-          <TextField
-            name="name"
-            icon="person"
-            label={$t('Nombre')}
-            placeholder={$t('Ej. Ana Pérez')}
-            value={form?.name}
-            maxlength={120}
-            problem={form?.errors?.find((item) => item.field === 'name')
-              ?.message}
-          />
-        </div>
-        <div class="field">
-          <TextField
-            name="email"
-            icon="mail"
-            label={$t('Correo electrónico')}
-            placeholder={$t('Ej. ana@example.com')}
-            type="email"
-            value={form?.email}
-            maxlength={254}
-            problem={form?.errors?.find((item) => item.field === 'email')
-              ?.message}
-          />
-        </div>
-        <Button {pending}>
-          {pending ? $t('Registrando…') : $t('Registrar cliente')}
+      <SelectField
+        label={$t('Estado')}
+        placeholder={$t('Todos los estados')}
+        value={filter}
+        options={filters}
+        onSelect={(value: string) => {
+          filter = value;
+          pageNumber = 1;
+          loadList();
+        }}
+      />
+    </div>
+    {#await listing ?? data.customers}
+      <LoadingState message={$t('Cargando clientes…')} />
+    {:then result}
+      {#if result.status}
+        <Button variant="secondary" onclick={() => loadList()}>
+          {$t('Reintentar consulta')}
         </Button>
-      </form>
-    </section>
-  </div>
+      {:else if result.value.items.length}
+        <CustomerTable customers={result.value.items} />
+      {/if}
+    {/await}
+    {#if !pager.status}
+      <Paginator
+        page={pager.page}
+        size={pager.size}
+        total={pager.value.total}
+        count={pager.value.items.length}
+        sizes={pageSizes}
+        loading={listPending}
+        onPage={(next: number) => {
+          pageNumber = next;
+          loadList();
+        }}
+        onSize={(size: PageSize) => {
+          pageSize = size;
+          pageNumber = 1;
+          loadList();
+        }}
+      />
+    {/if}
+  </section>
 </main>
-
-<style>
-  .mobile-create {
-    display: none;
-  }
-  @media (max-width: 40rem) {
-    .mobile-create {
-      display: inline-flex;
-    }
-    #new-customer {
-      scroll-margin-block-start: var(--space-4);
-    }
-  }
-</style>
